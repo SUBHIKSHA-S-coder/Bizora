@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, rtable, csrf, status with context %}
+{% block title %}Audit · {{ month }}{% endblock %}
+{% block crumbs %}Control · <b>Audit</b>{% endblock %}
+{% block content %}
+{% call head("Audit · " ~ month, s.start|d ~ " to " ~ s.end|d ~ " · every figure is a live query on the ledgers and documents") %}
+  <form class="d-flex gap-2 align-items-center"><label class="muted" for="mo" style="font-size:13px">Month</label>
+    <select class="form-select form-select-sm" id="mo" name="month">{% for m in months %}<option {% if m == month %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+    <button class="btn btn-sm btn-outline-secondary">Show</button></form>
+  <div class="btn-group btn-group-sm" role="group" aria-label="Audit pack">
+    <a class="btn btn-accent" href="{{ url_for('audit.pack', month=month, fmt='xlsx') }}"><i class="bi bi-file-earmark-excel"></i> Audit pack (Excel)</a>
+    <a class="btn btn-outline-danger" href="{{ url_for('audit.pack', month=month, fmt='pdf') }}"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+  </div>
+{% endcall %}
+{% for w in s.cost_warnings %}<div class="note mb-3 reveal"><i class="bi bi-exclamation-triangle"></i> {{ w }}</div>{% endfor %}
+
+<div class="row g-3 mb-3 check-grid">
+  <div class="col-sm-6 col-xl-3"><a href="#sec-1" class="text-reset text-decoration-none"><div class="kpi {{ 'bad' if s.net_variance > 0 else 'good' }} reveal d1"><div class="ic"><i class="bi bi-diagram-3"></i></div><div class="lbl">1 · Material above BOM (net)</div><div class="val">₹ {{ s.net_variance|inr }}</div><div class="sub">gross over-issue ₹ {{ s.excess_cost|inr }} less savings</div></div></a></div>
+  <div class="col-sm-6 col-xl-3"><a href="#sec-2" class="text-reset text-decoration-none"><div class="kpi {{ 'warn' if s.low_yield else 'good' }} reveal d2"><div class="ic"><i class="bi bi-recycle"></i></div><div class="lbl">2 · Yield &amp; wastage</div><div class="val">{{ s.yield_pct }}%</div><div class="sub">{{ s.output|inr }} of {{ s.expected|inr }} pkts · {{ s.wastage|inr }} wasted ({{ s.wastage_kg }} kg) · {{ s.low_yield }} low-yield</div></div></a></div>
+  <div class="col-sm-6 col-xl-3"><a href="#sec-3" class="text-reset text-decoration-none"><div class="kpi {{ 'warn' if s.unposted else 'good' }} reveal d3"><div class="ic"><i class="bi bi-clipboard-data"></i></div><div class="lbl">3–4 · Stock count differences</div><div class="val">{{ s.count_diffs }} / {{ s.counts }}</div><div class="sub">{{ s.unposted }} not posted this month · {{ s.unposted_all }} in total</div></div></a></div>
+  <div class="col-sm-6 col-xl-3"><a href="#sec-5" class="text-reset text-decoration-none"><div class="kpi reveal d4"><div class="ic"><i class="bi bi-graph-up-arrow"></i></div><div class="lbl">5 · Purchases with market reference</div><div class="val">{{ s.po_lines_with_reference }} / {{ s.po_lines }}</div><div class="sub">real Agmarknet prices only · never estimated</div></div></a></div>
+  <div class="col-sm-6 col-xl-3"><a href="#sec-6" class="text-reset text-decoration-none"><div class="kpi {{ 'bad' if s.loss_makers else 'good' }} reveal d1"><div class="ic"><i class="bi bi-calculator"></i></div><div class="lbl">6 · Products below cost</div><div class="val">{{ (s.loss_makers or [])|length }}</div><div class="sub">{{ (s.loss_makers or [])|join(', ') or 'all products cover their cost' }}</div></div></a></div>
+  <div class="col-sm-6 col-xl-3"><a href="#sec-7" class="text-reset text-decoration-none"><div class="kpi reveal d2"><div class="ic"><i class="bi bi-percent"></i></div><div class="lbl">7 · Output GST − input GST</div><div class="val">₹ {{ s.net_gst|inr }}</div><div class="sub">output ₹ {{ s.output_gst|inr(2) }} · ITC ₹ {{ s.input_gst|inr(2) }}</div></div></a></div>
+  <div class="col-sm-6 col-xl-3"><a href="#sec-8" class="text-reset text-decoration-none"><div class="kpi {{ 'bad' if s.overdue else 'good' }} reveal d3"><div class="ic"><i class="bi bi-hourglass-split"></i></div><div class="lbl">8 · Outstanding at {{ s.end|d }}</div><div class="val">₹ {{ s.outstanding|inr }}</div><div class="sub">overdue ₹ {{ s.overdue|inr }} · {{ s.overdue_invoices }} invoices</div></div></a></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi reveal d4"><div class="ic"><i class="bi bi-receipt"></i></div><div class="lbl">Sales this month</div><div class="val">₹ {{ s.sales|inr }}</div><div class="sub">{{ s.invoices }} invoices · taxable value</div></div></div>
+</div>
+
+{% macro section(n, title, icon, key, res, limit=10, note='') -%}
+<div class="panel mb-3 audit-sec reveal" id="sec-{{ n }}"><div class="ph"><h2><span class="num-badge">{{ n }}</span><i class="bi bi-{{ icon }}"></i>{{ title }}</h2>
+  {% if res %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('reports.view', key=key, start=p.start, end=p.end, month=p.month, asof=p.asof) }}">Full report{% if res.rows|length > limit %} ({{ res.rows|length }} rows){% endif %} <i class="bi bi-arrow-right"></i></a>{% endif %}</div>
+  {% if note %}<div class="pb muted" style="font-size:12.5px;border-bottom:1px solid var(--line)">{{ note }}</div>{% endif %}
+  <div class="pb flush table-responsive">{% if res %}{{ rtable(res, limit) }}{% else %}<p class="muted p-3 mb-0">Your role cannot open this report.</p>{% endif %}</div></div>
+{%- endmacro %}
+
+{{ section(1, "BOM standard vs actual material consumption", "diagram-3", "bom_variance", sec.bom_variance, 16, "Positive variance = more material issued than the recipe allows for the output planned. Excess cost = variance quantity × issue rate.") }}
+{{ section(2, "Production yield & wastage by product", "recycle", "wastage_by_product", sec.wastage_by_product, 10, "Batches below 90% yield: " ~ s.low_yield ~ ". Open the full batch list to see each low-yield batch and its reason.") }}
+{{ section(3, "Raw material stock variance", "box-seam", "rm_stock_variance", sec.rm_stock_variance, 16, "Physical count vs ledger on the count date. Value at weighted-average cost once posted, otherwise standard rate.") }}
+{{ section(4, "Finished goods stock variance", "boxes", "fg_stock_variance", sec.fg_stock_variance, 8) }}
+
+<div class="panel mb-3 audit-sec reveal" id="adjustments"><div class="ph"><h2><i class="bi bi-check2-square"></i>Count differences waiting for approval <span class="st st-{{ 'amber' if pending else 'green' }}">{{ pending|length }}</span></h2>
+  {% if has_perm('inventory.edit') %}<a class="btn btn-sm btn-outline-primary" href="{{ url_for('inventory.count') }}"><i class="bi bi-clipboard-check"></i> New stock count</a>{% endif %}</div>
+  <div class="pb muted" style="font-size:12.5px;border-bottom:1px solid var(--line)">Approving posts the difference to the stock ledger as a STOCK ADJUSTMENT dated today, records who approved it, and can be done only once per count line. The person who counted cannot approve their own count.{% if not approve %} <b>Your role can view these but not approve them.</b>{% endif %}</div>
+  <div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Count date</th><th>Item</th><th class="num">System</th><th class="num">Physical</th><th class="num">Difference</th><th>Reason</th><th>Counted by</th><th></th></tr></thead><tbody>
+  {% for a in pending %}<tr><td>{{ a.count_date|d }}</td><td>{{ a.item_id }} · {{ a.name }} <span class="muted">({{ a.item_type }})</span></td><td class="num">{{ a.system_qty|inr(3 if a.item_type == 'Raw Material' else 0) }}</td><td class="num">{{ a.physical_qty|inr(3 if a.item_type == 'Raw Material' else 0) }}</td>
+    <td class="num {{ 'text-danger' if a.difference < 0 else 'text-success' }} fw-semibold">{{ '%+g'|format(a.difference) }} {{ a.uom }}</td><td>{{ a.remarks }}</td><td>{{ a.counted_by }}</td>
+    <td class="text-end">{% if approve %}<form method="post" action="{{ url_for('audit.approve', count_id=a.id) }}" data-confirm="Post {{ '%+g'|format(a.difference) }} {{ a.uom }} of {{ a.name }} to the stock ledger?">{{ csrf() }}<input type="hidden" name="month" value="{{ month }}"><button class="btn btn-sm btn-outline-success">Approve &amp; post</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="8" class="text-center muted py-4">Every count difference has been posted.</td></tr>{% endfor %}</tbody></table></div>
+  {% if posted %}<div class="ph" style="border-top:1px solid var(--line)"><h2><i class="bi bi-journal-check"></i>Recently posted adjustments</h2></div>
+  <div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Ref</th><th>Posted</th><th>Item</th><th class="num">Qty</th><th class="num">Rate ₹</th><th class="num">Value ₹</th><th>Approved by</th></tr></thead><tbody>
+  {% for x in posted %}<tr><td>{{ x.adjustment_ref }}</td><td>{{ x.posted_at }}</td><td>{{ x.item_id }} · {{ x.name }}</td><td class="num">{{ '%+g'|format(x.qty) }}</td><td class="num">{{ x.rate|inr(2) }}</td><td class="num">{{ x.value|inr(2) }}</td><td>{{ x.approved_by }}</td></tr>{% endfor %}
+  </tbody></table></div>{% endif %}
+</div>
+
+{{ section(5, "Purchase rate vs real market reference", "graph-up-arrow", "purchase_vs_market", sec.purchase_vs_market, 12, "Agmarknet mandi prices are market references, not what the factory paid. A blank reference means no real price was available within 7 days before the order - it is never estimated.") }}
+{{ section(6, "Product cost per packet & profit margin", "calculator", "cost_sheet", sec.cost_sheet, 10) }}
+{{ section(7, "GST collected vs input GST", "percent", "gst_summary", sec.gst_summary, 5, "Input GST counts only purchases from GST-registered suppliers (ITC eligible).") }}
+{{ section(8, "Customer outstanding & ageing at " ~ (s.end|d), "hourglass-split", "customer_ageing", sec.customer_ageing, 12) }}
+{% if sec.overdue_invoices %}<div class="panel mb-3 reveal"><div class="ph"><h2><i class="bi bi-exclamation-octagon"></i>Most overdue invoices</h2><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('reports.view', key='overdue_invoices', asof=p.asof) }}">All {{ sec.overdue_invoices.rows|length }} <i class="bi bi-arrow-right"></i></a></div>
+<div class="pb flush table-responsive">{{ rtable(sec.overdue_invoices, 10) }}</div></div>{% endif %}
+{% endblock %}

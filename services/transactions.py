@@ -3,9 +3,10 @@
 Rules
 * Each operation runs inside one BEGIN IMMEDIATE transaction: either every affected table is updated
   (orders, ledgers, invoices, balances, audit trail) or, if any rule fails, nothing is written.
-* Existing tables are never altered. Extra workflow data lives in two new tables:
+* Existing tables are never altered. Extra workflow data lives in new tables:
     production_workflow  - Planned -> Materials Issued -> Completed / Cancelled for app-created batches
     app_audit_trail      - who did what, when, with before/after values
+    stock_adjustments    - approved stock-count differences posted to the ledgers (Phase 6)
 * Stock balances are always taken from the latest ledger row inside the lock, so the app and
   live_feed.py never overwrite each other's movements.
 """
@@ -46,6 +47,23 @@ CREATE TABLE IF NOT EXISTS app_audit_trail (
 );
 CREATE INDEX IF NOT EXISTS ix_app_audit_ref ON app_audit_trail (reference_no);
 CREATE INDEX IF NOT EXISTS ix_app_audit_time ON app_audit_trail (event_time);
+
+-- Phase 6: an approved stock-count difference posted to the ledger. One posting per count line, ever.
+CREATE TABLE IF NOT EXISTS stock_adjustments (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    adjustment_ref TEXT NOT NULL UNIQUE,
+    count_id       INTEGER NOT NULL UNIQUE REFERENCES monthly_stock_audit(id),
+    item_type      TEXT NOT NULL CHECK (item_type IN ('Raw Material','Finished Good')),
+    item_id        TEXT NOT NULL,
+    qty            REAL NOT NULL,          -- signed: negative = shortage written off
+    rate           REAL NOT NULL,          -- weighted-average cost (RM) / average material cost per packet (FG)
+    value          REAL NOT NULL,
+    txn_date       TEXT NOT NULL,
+    reason         TEXT,
+    counted_by     TEXT,
+    approved_by    TEXT NOT NULL,
+    posted_at      TEXT NOT NULL
+);
 """
 
 
@@ -704,3 +722,90 @@ def add_expense(con, user, form):
         insert(con, "expenses", row)
         audit(con, user, "EXPENSE_RECORDED", "Costing", eid, r2(amount), f"{category} ({row['cost_type']}) for {row['month']} - {paid_to[:60]}", None, row)
     return eid
+
+
+# =========================================================================== Phase 6. stock count & adjustment
+COUNT_REASONS = ["Spillage / handling loss", "Damaged / rat-bitten packets", "Moisture / weight loss", "Expired / spoiled",
+                 "Counting error in earlier count", "Found - not recorded earlier"]
+
+
+def fg_cost_rates(con):
+    """Average material cost per packet from completed batches - the value of one finished packet at cost."""
+    return {r[0]: r[1] for r in con.execute("SELECT product_id, SUM(material_cost)/SUM(actual_output_packets) FROM production_batches "
+                                            "WHERE actual_output_packets > 0 GROUP BY product_id")}
+
+
+def record_stock_count(con, user, form):
+    """Store keeper enters physical counts. System qty = ledger balance at the moment of saving. Nothing is posted to stock here."""
+    d = form.get("count_date") or today()
+    try:
+        d = date.fromisoformat(d).isoformat()
+    except ValueError:
+        raise BusinessError("Count date is not a valid date.")
+    if d > today():
+        raise BusinessError("Count date cannot be in the future.")
+    item_type = form.get("item_type")
+    if item_type not in ("Raw Material", "Finished Good"):
+        raise BusinessError("Choose raw materials or finished goods.")
+    ids = [r[0] for r in con.execute("SELECT rm_id FROM raw_materials ORDER BY rm_id" if item_type == "Raw Material"
+                                     else "SELECT product_id FROM products ORDER BY product_id")]
+    entered = {i: form.get(f"qty_{i}") for i in ids if (form.get(f"qty_{i}") or "").strip() != ""}
+    if not entered:
+        raise BusinessError("Enter the physical count for at least one item.")
+    saved = []
+    with tx(con):
+        for item_id, raw in entered.items():
+            qty = _num(raw, f"Physical count of {item_id}", integer=(item_type == "Finished Good"), allow_zero=True)
+            system = rm_balance(con, item_id) if item_type == "Raw Material" else fg_balance(con, item_id)
+            diff = r3(qty - system)
+            reason = (form.get(f"reason_{item_id}") or "").strip()
+            if diff != 0 and reason not in COUNT_REASONS:
+                raise BusinessError(f"{item_id}: choose a reason for the difference of {diff:g}.")
+            insert(con, "monthly_stock_audit", dict(count_date=d, item_type=item_type, item_id=item_id, system_qty=r3(system),
+                                                    physical_qty=r3(qty), difference=diff, counted_by=user["username"], verified_by=None,
+                                                    remarks=reason if diff else "Matched"))
+            saved.append((item_id, diff))
+        diffs = [s for s in saved if s[1]]
+        audit(con, user, "STOCK_COUNTED", "Audit", d, None,
+              f"{item_type}: {len(saved)} item(s) counted, {len(diffs)} difference(s) " + ", ".join(f"{i} {q:+g}" for i, q in diffs))
+    return len(saved), len([s for s in saved if s[1]])
+
+
+def unposted_counts(con):
+    return con.execute("SELECT a.*, COALESCE(m.rm_name, p.product_name) AS name, COALESCE(m.uom,'packets') AS uom FROM monthly_stock_audit a "
+                       "LEFT JOIN raw_materials m ON m.rm_id=a.item_id LEFT JOIN products p ON p.product_id=a.item_id "
+                       "LEFT JOIN stock_adjustments s ON s.count_id=a.id WHERE a.difference <> 0 AND s.id IS NULL "
+                       "ORDER BY a.count_date DESC, a.item_type DESC, a.item_id").fetchall()
+
+
+def post_adjustment(con, user, count_id):
+    """Approve one count difference and post it to the stock ledger (dated today, so the ledger stays in date order).
+    Segregation of duties: the person who counted cannot approve. Each count line can be posted once only."""
+    with tx(con):
+        a = con.execute("SELECT * FROM monthly_stock_audit WHERE id=?", (count_id,)).fetchone()
+        if not a:
+            raise BusinessError("Stock count line not found.")
+        if not a["difference"]:
+            raise BusinessError("This count matched the system - there is nothing to post.")
+        if con.execute("SELECT 1 FROM stock_adjustments WHERE count_id=?", (count_id,)).fetchone():
+            raise BusinessError("This difference has already been posted.")
+        if (a["counted_by"] or "").strip().lower() in {user["username"].lower(), (user.get("full_name") or "").strip().lower()}:
+            raise BusinessError("You counted this stock, so someone else must approve the adjustment.")
+        n = max([int(r[0].split("-")[-1]) for r in con.execute("SELECT adjustment_ref FROM stock_adjustments")] or [0]) + 1
+        ref = f"ADJ-{n:04d}"
+        d, qty = today(), a["difference"]
+        if a["item_type"] == "Raw Material":
+            rate = r2(rm_avg_rates(con).get(a["item_id"], 0))
+            bal = _post_rm(con, d, a["item_id"], "STOCK ADJUSTMENT", ref, max(qty, 0), max(-qty, 0), rate)
+        else:
+            if qty != int(qty):
+                raise BusinessError("Finished-goods differences must be whole packets.")
+            rate = r2(fg_cost_rates(con).get(a["item_id"], 0))
+            bal = _post_fg(con, d, a["item_id"], "STOCK ADJUSTMENT", ref, max(int(qty), 0), max(-int(qty), 0))
+        value = r2(qty * rate)
+        row = dict(adjustment_ref=ref, count_id=count_id, item_type=a["item_type"], item_id=a["item_id"], qty=r3(qty), rate=rate, value=value,
+                   txn_date=d, reason=a["remarks"], counted_by=a["counted_by"], approved_by=user["username"], posted_at=now_str())
+        insert(con, "stock_adjustments", row)
+        audit(con, user, "STOCK_ADJUSTMENT_POSTED", "Audit", ref, value,
+              f"{a['item_type']} {a['item_id']} {qty:+g} from count of {a['count_date']} ({a['remarks']}); new balance {bal:g}", None, row)
+    return ref

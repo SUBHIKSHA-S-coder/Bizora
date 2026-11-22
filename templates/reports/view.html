@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, rtable with context %}
+{% block title %}{{ rep.title }}{% endblock %}
+{% block crumbs %}Control · <a href="{{ url_for('reports.index') }}">Reports</a> · <b>{{ rep.title }}</b>{% endblock %}
+{% block content %}
+{% call head(rep.title, period ~ " · " ~ res.rows|length ~ " rows") %}
+  {% set q = {} %}{% if rep.params == 'range' %}{% set q = {'start': p.start, 'end': p.end} %}{% elif rep.params == 'month' %}{% set q = {'month': p.month} %}{% elif rep.params == 'asof' %}{% set q = {'asof': p.asof} %}{% endif %}
+  <div class="btn-group btn-group-sm" role="group" aria-label="Export">
+    <a class="btn btn-outline-success" href="{{ url_for('reports.export', key=rep.key, fmt='xlsx', **q) }}"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+    <a class="btn btn-outline-danger" href="{{ url_for('reports.export', key=rep.key, fmt='pdf', **q) }}"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('reports.export', key=rep.key, fmt='csv', **q) }}"><i class="bi bi-filetype-csv"></i> CSV</a>
+  </div>
+{% endcall %}
+<div class="panel mb-3 reveal"><div class="pb">
+  <p class="muted mb-2" style="font-size:13px">{{ rep.description }}</p>
+  {% if rep.params %}<form class="d-flex flex-wrap gap-2 align-items-end">
+    {% if rep.params == 'range' %}
+      <div><label class="form-label small mb-0" for="f-start">From</label><input class="form-control form-control-sm" type="date" id="f-start" name="start" value="{{ p.start }}"></div>
+      <div><label class="form-label small mb-0" for="f-end">To</label><input class="form-control form-control-sm" type="date" id="f-end" name="end" value="{{ p.end }}"></div>
+    {% elif rep.params == 'month' %}
+      <div><label class="form-label small mb-0" for="f-month">Month</label><input class="form-control form-control-sm" type="month" id="f-month" name="month" value="{{ p.month }}"></div>
+    {% elif rep.params == 'asof' %}
+      <div><label class="form-label small mb-0" for="f-asof">As on</label><input class="form-control form-control-sm" type="date" id="f-asof" name="asof" value="{{ p.asof }}"></div>
+    {% endif %}
+    <button class="btn btn-sm btn-primary">Run report</button>
+  </form>{% endif %}
+</div></div>
+<div class="panel reveal d2 report-view"><div class="pb flush table-responsive">{{ rtable(res, limit) }}</div>
+{% if res.rows|length > limit %}<div class="pb muted" style="font-size:12px;border-top:1px solid var(--line)">Showing the first {{ limit }} of {{ res.rows|length }} rows. The Excel, PDF and CSV exports contain every row and the totals.</div>{% endif %}
+</div>
+{% endblock %}

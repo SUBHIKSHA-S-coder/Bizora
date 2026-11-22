@@ -1,6 +1,8 @@
-from flask import Blueprint, render_template, request, abort
+from datetime import date
+from flask import Blueprint, render_template, request, abort, redirect, url_for, g
 from services import security, transactions as T
-from services.db import read_only
+from services.db import read_only, business_write
+from ._helpers import act
 
 bp = Blueprint("inventory", __name__, url_prefix="/inventory")
 
@@ -45,3 +47,29 @@ def ledger(kind, item_id):
                                         else "SELECT DISTINCT txn_type FROM finished_goods_stock_ledger WHERE product_id=?"), (item_id,))]
     totals = con.execute(sql.replace("SELECT *", "SELECT COALESCE(SUM(qty_in),0), COALESCE(SUM(qty_out),0)"), args).fetchone()
     return render_template("inventory/ledger.html", item=item, rows=rows, kind=kind, types=types, ttype=ttype, totals=totals)
+
+
+@bp.route("/count", methods=["GET", "POST"])
+@security.permission_required("inventory.edit")
+def count():
+    """Physical stock count. Saving records the count and its difference only - stock changes when Accounts/Admin approve it on the Audit page."""
+    kind = request.values.get("type", "rm")
+    if kind not in ("rm", "fg"):
+        abort(404)
+    if request.method == "POST":
+        form = request.form.to_dict() | {"item_type": "Raw Material" if kind == "rm" else "Finished Good"}
+        res, ok = act(lambda: T.record_stock_count(business_write(), g.user, form),
+                      "Stock count saved: {r[0]} item(s), {r[1]} difference(s) sent for approval.")
+        if ok:
+            return redirect(url_for("inventory.count", type=kind))
+    con = read_only()
+    if kind == "rm":
+        bal = T.rm_balances(con)
+        items = [dict(id=m["rm_id"], name=m["rm_name"], uom=m["uom"], system=bal.get(m["rm_id"], 0)) for m in con.execute("SELECT * FROM raw_materials ORDER BY rm_id")]
+    else:
+        bal = T.fg_balances(con)
+        items = [dict(id=p["product_id"], name=p["product_name"], uom="packets", system=bal.get(p["product_id"], 0)) for p in con.execute("SELECT * FROM products ORDER BY product_id")]
+    recent = con.execute("SELECT a.*, s.adjustment_ref FROM monthly_stock_audit a LEFT JOIN stock_adjustments s ON s.count_id=a.id "
+                         "WHERE a.item_type=? ORDER BY a.id DESC LIMIT 30", ("Raw Material" if kind == "rm" else "Finished Good",)).fetchall()
+    return render_template("inventory/count.html", kind=kind, items=items, reasons=T.COUNT_REASONS, recent=recent,
+                           today=date.today().isoformat(), form=request.form)

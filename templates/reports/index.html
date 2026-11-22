@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "macros.html" import head with context %}
+{% block title %}Reports{% endblock %}
+{% block crumbs %}Control · <b>Reports</b>{% endblock %}
+{% block content %}
+{% call head("Reports", total ~ " reports available to your role · view on screen or export to Excel, PDF or CSV") %}{% endcall %}
+<div class="row g-3">
+{% for grp, reps in groups %}
+<div class="col-lg-6"><div class="panel h-100 reveal d{{ loop.index if loop.index < 6 else 5 }}"><div class="ph"><h2><i class="bi bi-folder2-open"></i>{{ grp }}</h2><span class="muted" style="font-size:12px">{{ reps|length }}</span></div>
+<ul class="report-list">
+{% for r in reps %}<li><a href="{{ url_for('reports.view', key=r.key) }}"><b>{{ r.title }}</b></a>
+  <span class="st st-grey">{{ {'range':'date range','month':'month','asof':'as on date',None:'current'}[r.params] }}</span>
+  <div class="muted">{{ r.description }}</div></li>{% endfor %}
+</ul></div></div>
+{% endfor %}
+</div>
+{% endblock %}

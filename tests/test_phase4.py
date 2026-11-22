@@ -429,7 +429,10 @@ class Integrity(Base):
                 "/purchases/", "/purchases/new", f"/purchases/{po}", "/production/", "/production/?status=all", "/production/PB-00500", "/inventory/",
                 "/inventory/ledger/rm/RM01", "/inventory/ledger/fg/P01", "/billing/", f"/billing/invoice/{inv}", "/payments/",
                 "/admin/transactions", "/admin/users", "/admin/security-log", "/account/password",
-                "/costing/", "/costing/?month=2026-10&product=P05", "/market/", "/market/?rm=RM05", "/live-feed/", "/api/live-feed"] + [f"/m/{m}" for m in P.MODULES]
+                "/costing/", "/costing/?month=2026-10&product=P05", "/market/", "/market/?rm=RM05", "/live-feed/", "/api/live-feed",
+                "/audit/", "/audit/?month=2026-09", "/reports/", "/reports/customer_ageing?asof=2026-10-31", "/reports/rm_stock_variance",
+                "/reports/cost_sheet/export.xlsx", "/reports/gst_summary/export.pdf", "/reports/sales_register/export.csv",
+                "/audit/pack/2026-10.xlsx", f"/billing/pdf/{inv}", "/inventory/count", "/inventory/count?type=fg"] + [f"/m/{m}" for m in P.MODULES]
 
     def test_get_requests_never_write(self):
         """Browsing every screen as every role changes nothing in any table except the sign-in log."""

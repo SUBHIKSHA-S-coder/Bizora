@@ -1,4 +1,5 @@
-from flask import Blueprint, render_template, request, redirect, url_for, g, abort
+from flask import Blueprint, render_template, request, redirect, url_for, g, abort, Response
+from services.exports import amount_in_words, invoice_pdf
 from services import security, transactions as T
 from services.db import read_only, business_write
 from ._helpers import act, can
@@ -49,16 +50,12 @@ def invoice(invoice_no):
                            words=amount_in_words(inv["invoice_total"]))
 
 
-def amount_in_words(n):
-    """Indian numbering in words, e.g. 1,25,430 -> One Lakh Twenty Five Thousand Four Hundred Thirty Rupees Only."""
-    ones = "Zero One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen".split()
-    tens = "_ _ Twenty Thirty Forty Fifty Sixty Seventy Eighty Ninety".split()
-    def two(x): return ones[x] if x < 20 else tens[x // 10] + ("" if x % 10 == 0 else " " + ones[x % 10])
-    def three(x): return (ones[x // 100] + " Hundred" + (" " + two(x % 100) if x % 100 else "")) if x >= 100 else two(x)
-    n = int(round(n)); parts = []
-    for div, name in ((10000000, "Crore"), (100000, "Lakh"), (1000, "Thousand")):
-        if n >= div:
-            parts.append(three(n // div) + " " + name); n %= div
-    if n or not parts:
-        parts.append(three(n))
-    return " ".join(parts) + " Rupees Only"
+
+@bp.route("/pdf/<path:invoice_no>")
+@security.permission_required("billing.view")
+def pdf(invoice_no):
+    data = invoice_pdf(read_only(), invoice_no, g.user["username"])
+    if data is None:
+        abort(404)
+    name = invoice_no.replace("/", "-") + ".pdf"
+    return Response(data, mimetype="application/pdf", headers={"Content-Disposition": f'inline; filename="{name}"'})

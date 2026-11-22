@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, csrf with context %}
+{% block title %}Physical stock count{% endblock %}
+{% block crumbs %}Operations · <a href="{{ url_for('inventory.index') }}">Inventory</a> · <b>Stock count</b>{% endblock %}
+{% block content %}
+{% call head("Physical stock count", "Enter what is physically on the shelf. Differences go to Accounts for approval - stock does not change until they are approved.") %}
+  <div class="btn-group btn-group-sm" role="group" aria-label="Stock type">
+    <a class="btn {{ 'btn-primary' if kind == 'rm' else 'btn-outline-primary' }}" href="{{ url_for('inventory.count', type='rm') }}">Raw materials</a>
+    <a class="btn {{ 'btn-primary' if kind == 'fg' else 'btn-outline-primary' }}" href="{{ url_for('inventory.count', type='fg') }}">Finished goods</a>
+  </div>
+{% endcall %}
+<form method="post" class="panel mb-3 reveal" data-confirm="Save this stock count?">{{ csrf() }}<input type="hidden" name="type" value="{{ kind }}">
+<div class="ph"><h2><i class="bi bi-clipboard-check"></i>{{ 'Raw materials' if kind == 'rm' else 'Finished goods' }}</h2>
+  <div class="d-flex gap-2 align-items-center"><label class="muted small" for="cd">Count date</label><input class="form-control form-control-sm" type="date" id="cd" name="count_date" value="{{ form.count_date or today }}" max="{{ today }}"></div></div>
+<div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Item</th><th class="num">System balance</th><th>Physical count</th><th>Reason (if different)</th></tr></thead><tbody>
+{% for it in items %}<tr><td>{{ it.id }} · {{ it.name }} <span class="muted">({{ it.uom }})</span></td><td class="num">{{ it.system|inr(3 if kind == 'rm' else 0) }}</td>
+<td><input class="form-control form-control-sm count-input" type="number" min="0" step="{{ '0.001' if kind == 'rm' else '1' }}" name="qty_{{ it.id }}" value="{{ form.get('qty_' ~ it.id, '') }}" aria-label="Physical count of {{ it.name }}"></td>
+<td><select class="form-select form-select-sm" name="reason_{{ it.id }}" aria-label="Reason for {{ it.name }}"><option value="">-</option>{% for r in reasons %}<option {% if form.get('reason_' ~ it.id) == r %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></td></tr>{% endfor %}
+</tbody></table></div>
+<div class="pb d-flex justify-content-between align-items-center" style="border-top:1px solid var(--line)"><span class="muted small">Leave an item blank to skip it. The system balance is re-read at the moment you save.</span><button class="btn btn-accent"><i class="bi bi-save"></i> Save count</button></div>
+</form>
+<div class="panel reveal d2"><div class="ph"><h2><i class="bi bi-clock-history"></i>Recent counts</h2></div><div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Date</th><th>Item</th><th class="num">System</th><th class="num">Physical</th><th class="num">Difference</th><th>Remarks</th><th>Counted by</th><th>Status</th></tr></thead><tbody>
+{% for a in recent %}<tr><td>{{ a.count_date|d }}</td><td>{{ a.item_id }}</td><td class="num">{{ a.system_qty }}</td><td class="num">{{ a.physical_qty }}</td><td class="num {{ 'text-danger' if a.difference < 0 else ('text-success' if a.difference > 0) }}">{{ '%+g'|format(a.difference) if a.difference else '0' }}</td><td>{{ a.remarks }}</td><td>{{ a.counted_by }}</td>
+<td>{% if not a.difference %}<span class="st st-green">Matched</span>{% elif a.adjustment_ref %}<span class="st st-green">Posted {{ a.adjustment_ref }}</span>{% else %}<span class="st st-amber">Awaiting approval</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

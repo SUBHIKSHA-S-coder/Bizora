@@ -4,7 +4,8 @@
 {% block crumbs %}Sales · Billing · <b>{{ inv.invoice_no }}</b>{% endblock %}
 {% block content %}
 {% call head("Tax invoice " ~ inv.invoice_no, inv.customer_name ~ " · " ~ inv.invoice_date|d) %}
-  <button type="button" class="btn btn-sm btn-outline-secondary js-print"><i class="bi bi-printer"></i> Print / save as PDF</button>
+  <a class="btn btn-sm btn-outline-primary" href="{{ url_for('billing.pdf', invoice_no=inv.invoice_no) }}"><i class="bi bi-file-earmark-pdf"></i> Download PDF</a>
+  <button type="button" class="btn btn-sm btn-outline-secondary js-print"><i class="bi bi-printer"></i> Print</button>
   {% if disp and disp.delivery_status != 'Delivered' and has_perm('billing.edit') %}<form method="post" data-confirm="Confirm delivery of {{ disp.dispatch_no }}?">{{ csrf() }}<button class="btn btn-sm btn-outline-success"><i class="bi bi-check2"></i> Mark delivered</button></form>{% endif %}
   {% if inv.balance_due > 0 and has_perm('payments.edit') %}<a class="btn btn-sm btn-accent" href="{{ url_for('payments.index', q=inv.invoice_no) }}"><i class="bi bi-cash-coin"></i> Record payment</a>{% endif %}
 {% endcall %}

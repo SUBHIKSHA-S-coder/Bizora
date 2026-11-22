@@ -28,3 +28,21 @@
 {% for e in trail %}<li><span class="a">{{ e.action.replace('_',' ') }}</span> <span class="muted">· {{ e.event_time }} · {{ e.username }} ({{ e.role }})</span><div>{{ e.detail }}</div></li>
 {% else %}<li class="muted">{{ empty }}</li>{% endfor %}</ul></div>
 {%- endmacro %}
+
+{% macro rcell(v, col='') -%}
+{%- if v is number -%}
+<td class="num">{% if v == v|int and '%' not in col and 'rate' not in col|lower and 'Rs' not in col %}{{ v|inr }}{% elif 'qty' in col|lower or col in ('Opening','Received','Issued','Closing','Balance','Difference') %}{{ v|inr(3) }}{% else %}{{ v|inr(2) }}{% endif %}</td>
+{%- elif v in ('LOW YIELD', 'NOT POSTED', 'REORDER') -%}<td><span class="st st-red">{{ v }}</span></td>
+{%- elif v in ('ACTUAL_INVOICE','MARKET_REFERENCE','MISSING','EXACT','PROXY') -%}<td>{{ status(v) }}</td>
+{%- elif v is none -%}<td class="muted">-</td>
+{%- else -%}<td>{{ v }}</td>{%- endif -%}
+{%- endmacro %}
+
+{% macro rtable(res, limit=None, empty='No records for this period.') -%}
+{% set rows = res.rows[:limit] if limit else res.rows %}
+<table class="tbl"><thead><tr>{% for c in res.cols %}<th{% if res.rows and res.rows[0][loop.index0] is number %} class="num"{% endif %}>{{ c }}</th>{% endfor %}</tr></thead><tbody>
+{% for r in rows %}<tr>{% for v in r %}{{ rcell(v, res.cols[loop.index0]) }}{% endfor %}</tr>
+{% else %}<tr><td colspan="{{ res.cols|length }}" class="text-center muted py-4">{{ empty }}</td></tr>{% endfor %}</tbody>
+{% if res.totals and res.rows and (not limit or res.rows|length <= limit) %}<tfoot><tr><td>Total</td>{% for t in res.totals[1:] %}{% if t is none %}<td></td>{% else %}{{ rcell(t, res.cols[loop.index]) }}{% endif %}{% endfor %}</tr></tfoot>{% endif %}
+</table>
+{%- endmacro %}

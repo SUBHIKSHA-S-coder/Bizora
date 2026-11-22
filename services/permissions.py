@@ -41,7 +41,8 @@ MODULES = {
 MODULE_ENDPOINTS = {"orders": "orders.index", "customers": "customers.index", "billing": "billing.index", "production": "production.index",
                     "bom": "products.index", "inventory": "inventory.index", "purchases": "purchases.index",
                     "suppliers": "suppliers.index", "payments": "payments.index",
-                    "costing": "costing.index", "market": "market.index", "livefeed": "livefeed.index"}
+                    "costing": "costing.index", "market": "market.index", "livefeed": "livefeed.index",
+                    "audit": "audit.index", "reports": "reports.index"}
 
 # action permissions used by Phase 4 (in addition to <module>.view / <module>.edit)
 ORDER_VERIFY = "orders.verify"            # verify or cancel any open order
@@ -64,21 +65,23 @@ def _edit(*mods):
     return {f"{m}.edit" for m in mods}
 
 
+AUDIT_APPROVE = "audit.approve_adjustment"   # approve & post stock-count differences
+
 ROLE_PERMISSIONS = {
     ADMIN: _ALL_DASH | _view(*MODULES) | (_edit(*MODULES) - {"livefeed.edit"})
-           | {ADMIN_USERS, ADMIN_SECURITY_LOG, ORDER_VERIFY, PRODUCTION_ISSUE, PURCHASE_RECEIVE, SUPPLIER_PAY, MARKET_MAPPING},
+           | {ADMIN_USERS, ADMIN_SECURITY_LOG, ORDER_VERIFY, PRODUCTION_ISSUE, PURCHASE_RECEIVE, SUPPLIER_PAY, MARKET_MAPPING, AUDIT_APPROVE},
     SALESMAN: {DASH_SALES, DASH_RECEIVABLES}                                   # own territory only (see SCOPED_ROLES)
               | _view("orders", "customers", "bom") | _edit("orders") | {ORDER_CANCEL_OWN},
     PRODUCTION: {DASH_PRODUCTION, DASH_INVENTORY, DASH_ACTIVITY}
                 | _view("production", "bom", "inventory", "purchases", "suppliers", "costing", "market", "reports", "orders", "livefeed")
                 | _edit("production"),
     STORE: {DASH_PRODUCTION, DASH_INVENTORY, DASH_ACTIVITY}
-           | _view("inventory", "purchases", "suppliers", "production", "bom", "market", "livefeed")
+           | _view("inventory", "purchases", "suppliers", "production", "bom", "market", "livefeed", "reports")
            | _edit("inventory", "purchases") | {PRODUCTION_ISSUE, PURCHASE_RECEIVE},
     ACCOUNTANT: {DASH_SALES, DASH_INVENTORY, DASH_RECEIVABLES, DASH_ACTIVITY}
                 | _view("orders", "customers", "billing", "payments", "costing", "market", "audit", "reports", "purchases", "suppliers",
                         "inventory", "bom", "livefeed")
-                | _edit("billing", "payments", "costing", "market") | {SUPPLIER_PAY, "audit.approve_adjustment"},
+                | _edit("billing", "payments", "costing", "market") | {SUPPLIER_PAY, AUDIT_APPROVE},
     AUDITOR: _ALL_DASH                                                          # sees everything, changes nothing
              | _view(*MODULES) | {ADMIN_SECURITY_LOG},
 }
@@ -120,6 +123,7 @@ def capabilities(role, module):
     if module == "production" and has(role, PRODUCTION_ISSUE): caps.append("Issue materials")
     if module == "purchases" and has(role, PURCHASE_RECEIVE): caps.append("Receive goods (GRN)")
     if module == "payments" and has(role, SUPPLIER_PAY): caps.append("Pay suppliers")
+    if module == "inventory" and has(role, "inventory.edit"): caps.append("Enter physical stock counts")
     if module == "orders" and has(role, ORDER_CANCEL_OWN): caps.append("Cancel own unverified orders")
-    if module == "audit" and has(role, "audit.approve_adjustment"): caps.append("Approve stock adjustments")
+    if module == "audit" and has(role, AUDIT_APPROVE): caps.append("Approve stock adjustments")
     return caps

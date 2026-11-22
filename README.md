@@ -1,11 +1,10 @@
-# Order-to-Audit Management System — Phases 2 to 5
+# Order-to-Audit Management System — Phases 2 to 6
 
 * **Phase 2:** web application, secure sign-in, role-based access.
 * **Phase 3:** ERP layout and a live dashboard built from real SQL.
 * **Phase 4:** business transactions: customers and suppliers, products and BOM, sales orders, purchase orders and GRN, production, stock ledgers, GST invoice and dispatch, payments.
 * **Phase 5:** costing (cost per packet, overheads, margins); real Agmarknet market prices with source and date; genuine supplier invoice rates; the simulated live feed connected to the app.
-
-Audit and Reports are Phase 6. Their pages show placeholders, and access to them is already role-controlled.
+* **Phase 6:** Audit page (the eight audit checks), 22 reports with Excel / PDF / CSV export, a monthly audit pack, physical stock counts with approved adjustments, and a PDF tax invoice.
 
 ## Run (Windows, VS Code terminal)
 ```bat
@@ -24,9 +23,9 @@ Then open **http://127.0.0.1:5000**. Optional: run `python live_feed.py` in a se
 | `admin` | Admin | Everything: masters (customers, suppliers, product prices), verify or cancel orders, users |
 | `sm.arun`, `sm.bala`, `sm.karthik`, `sm.dinesh` | Salesman | Create orders for **own territory** customers; cancel own orders before verification |
 | `prod.mgr` | Production Manager | Plan batches, record output and wastage, cancel planned batches |
-| `stores` | Store Keeper | Issue BOM materials, raise purchase orders, post goods received (GRN) |
-| `accounts` | Accountant | GST invoice and dispatch, delivery confirmation, customer receipts, supplier payments |
-| `auditor` | Auditor (read-only) | Sees every screen, the transaction trail and the security log; changes nothing |
+| `stores` | Store Keeper | Issue BOM materials, raise purchase orders, post goods received (GRN), **enter physical stock counts** |
+| `accounts` | Accountant | GST invoice and dispatch, delivery confirmation, customer receipts, supplier payments, **approve stock-count adjustments** |
+| `auditor` | Auditor (read-only) | Sees every screen and report, the audit pack, the transaction trail and the security log; changes nothing |
 
 ## Phase 5: costing, market prices, live feed
 | Screen | Who | What it shows |
@@ -41,6 +40,30 @@ set DATA_GOV_IN_API_KEY=your-key
 python app.py
 ```
 The key is read only from the environment; it is never stored in the project or the database.
+
+## Phase 6: audit and reports
+| Screen | Who | What it does |
+|---|---|---|
+| **Audit** (`/audit/`) | Admin, Accountant, Auditor | One month on one page: (1) BOM standard vs actual material, (2) yield and wastage, (3) raw material and (4) finished goods stock variance, (5) purchase rate vs real market reference, (6) cost per packet and margin, (7) output GST vs input GST, (8) customer outstanding and overdue. Count differences waiting for approval are listed with **Approve & post**. **Audit pack** downloads the whole month as one Excel workbook (summary sheet + 19 report sheets) or one PDF. |
+| **Reports** (`/reports/`) | Admin, Accountant, Auditor, Production Manager, Store Keeper — each sees only reports on data their role may view | 22 reports in 8 groups. Pick a date range, month or "as on" date; view on screen; export to **Excel** (live `SUM` totals, Arial, frozen headers, filters), **PDF** (A4 landscape, page numbers) or **CSV**. |
+| **Inventory → Physical stock count** | Store Keeper, Admin | Enter shelf counts; the system balance is read at the moment of saving and a reason is required for any difference. **Stock does not change here.** |
+| **GST Billing → invoice → Download PDF** | roles that can view billing | A4 tax invoice with GSTIN, HSN, CGST/SGST or IGST, round-off and amount in words. |
+
+**Adjustment rules.** A difference is posted to the stock ledger (`STOCK ADJUSTMENT`, reference `ADJ-nnnn`, dated the day of approval) only when an Accountant or Admin approves it; the person who counted cannot approve their own count; each count line can be posted once; stock can never go negative. Raw materials are valued at weighted-average cost, finished goods at average material cost per packet. Approved postings are kept in the new table `stock_adjustments`; the count rows themselves are never changed.
+
+**Honesty rules carried into the reports.** *Purchase vs market* shows a reference only when a real Agmarknet price exists within 7 days before the order; otherwise it is blank, never estimated. Quantities in different units (kg, litre, pcs) are never added together. A month without recorded overhead is flagged on the cost sheet and in the audit pack.
+
+### Reports checked against the reference figures (October 2026)
+| Reference figure | Report | Result |
+|---|---|---|
+| 186 batches, 37,240 expected, **35,703** produced, **1,537** wastage packets (326.4 kg), material ₹11,96,317 | Production batches – yield & wastage | equal |
+| 12 low-yield batches in October (18 in all) | Production batches (flag LOW YIELD) | equal |
+| Material above BOM **₹20,481** | BOM standard vs actual | equal |
+| Taxable ₹20,26,585.40 · CGST 36,222.92 · SGST 36,222.92 · IGST 28,883.54 · **output GST ₹1,01,329.38** | GST summary, HSN summary, Sales register (166 invoices, ₹21,27,916) | equal |
+| **Input GST ₹75,127.64** | GST summary | equal |
+| Outstanding at 31-Oct **₹23,74,427**, overdue **₹7,23,097** | Customer ageing, Overdue invoices | equal |
+| Cost per packet P01 30.80 … P08 69.22; Potato Chips 100 g below cost | Cost sheet | equal |
+| 7 orders on 15-Oct | Orders received by day | equal |
 
 ## Demonstration: the full cycle
 | # | Sign in as | Screen | Action |
@@ -58,6 +81,10 @@ The key is read only from the environment; it is never stored in the project or 
 | 11 | `accounts` | Costing | October: Potato Chips costs ₹ 26.22 against a ₹ 25 selling rate (a loss maker). Record an expense and watch the cost per packet change. |
 | 12 | `accounts` | Market Prices | Fetch (or upload) real Agmarknet prices. Potato and banana get dated market rates; packing materials stay MISSING. Record a genuine invoice rate and see it take priority. |
 | 13 | `admin` | Live Feed / Dashboard | Run `python live_feed.py` in a second terminal. Events arrive live, marked simulated. |
+| 14 | `stores` | Inventory → Physical stock count | Count Rice Flour 2.5 kg below the system balance, reason "Spillage / handling loss". Stock is unchanged. |
+| 15 | `accounts` | Audit | October figures match the table above. Under *Count differences waiting for approval*, **Approve & post** the new count: ADJ-0001 appears and Rice Flour stock falls by 2.5 kg. |
+| 16 | `accounts` | Audit → Audit pack (Excel / PDF) | Download the October pack. The Summary sheet's GST, production and outstanding figures are formulas linked to the report sheets. |
+| 17 | `auditor` | Reports | Open any report, change the period, export to Excel, PDF or CSV. The auditor can view and download but cannot approve. |
 
 ## How Phase 4 protects the data
 - **One place for writes:** every business write goes through `services/transactions.py`. Each action runs in one locked transaction: all affected tables are updated together, or nothing is saved if a rule fails.
@@ -69,18 +96,19 @@ The key is read only from the environment; it is never stored in the project or 
   - Only verified orders that are fully in stock can be invoiced.
   - A receipt cannot exceed the balance due, and non-cash receipts need a reference.
   - A PO can be received and paid only once.
-- **Existing tables keep their structure.** Workflow state is in `production_workflow`, and the user trail in `app_audit_trail`; both are new tables.
+- **Existing tables keep their structure.** Workflow state is in `production_workflow`, the user trail in `app_audit_trail` and approved stock adjustments in `stock_adjustments`; all three are new tables.
 - **Viewing never writes.** Pages read through a read-only connection. A test opens every screen as every role and confirms no table changes.
 - **Safe with the live feed.** `live_feed.py` now re-reads stock from the database and locks it before each event, so the app and the feed never overwrite each other.
 - **Backup:** `backups/order_to_audit_original.db` stays byte-identical to the original.
 
-## Tests: 97 in total
+## Tests: 122 in total
 | File | Tests | Covers |
 |---|---|---|
 | `tests/test_live_prices.py` | 8 | Original offline tests, unchanged |
 | `tests/test_phase23.py` | 44 | Sign-in, sessions, CSRF, lockout, hashes, every route × role, dashboard figures, database preservation (updated for the new routes and tables) |
 | `tests/test_phase4.py` | 28 | Each module's rules and roles; rollback on errors; GST (intra- and inter-state, distributor discount); weighted-average cost; ledgers consistent; no duplicate numbers; viewing never writes; app and live feed together |
 | `tests/test_phase5.py` | 17 | October cost sheet equals the README; standard and wastage cost from SQL; expenses change overhead, with validation and roles; months without overhead flagged; Agmarknet fetch, CSV upload, no-key message; invoice beats market beats missing; nothing ever invented; mapping changes; live feed status and simulated labels |
+| `tests/test_phase6.py` | 25 | Every reference figure above; report, export, audit-pack, invoice-PDF and stock-count access for every role; Excel totals are formulas and (where LibreOffice is installed) recalculate with no errors; PDFs valid; CSV totals; stock count → approve → ledger, once only, never by the counter, never negative; invalid counts save nothing; exports never write |
 
 ---
 

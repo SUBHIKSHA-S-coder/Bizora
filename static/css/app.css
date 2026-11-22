@@ -198,3 +198,16 @@ a:hover { text-decoration: underline; }
 @media print { .invoice-doc { max-width: none; } .panel { box-shadow: none; border: none; } .flow { display: none; } }
 .panel > form > .pb { padding: 16px 18px; }
 .panel > form > .pb.flush { padding: 0; }
+
+/* Phase 6 - reports & audit */
+.report-list { list-style: none; margin: 0; padding: 4px 0; }
+.report-list li { padding: 10px 18px; border-bottom: 1px solid #eef1f5; }
+.report-list li:last-child { border-bottom: none; }
+.report-list li .muted { font-size: 12.5px; margin-top: 2px; }
+.report-list li .st { margin-left: 6px; font-size: 10.5px; }
+.check-grid .kpi .val { font-size: 21px; }
+.audit-sec { scroll-margin-top: 80px; }
+.audit-sec .ph .num-badge { width: 24px; height: 24px; border-radius: 7px; background: var(--blue-soft); color: var(--blue); display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; }
+.count-input { max-width: 130px; }
+.toc a { font-size: 12.5px; }
+.audit-sec .tbl td, .report-view .tbl td { white-space: nowrap; }
