@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "macros.html" import status %}
+{% block title %}Dashboard{% endblock %}
+{% block crumbs %}Overview · <b>Dashboard</b>{% endblock %}
+{% block content %}
+{% set p = d.period %}
+<div class="page-head">
+  <div>
+    <h1>{{ 'My territory' if d.scope else 'Business overview' }}</h1>
+    <p><span id="period-label">{{ p.start|d }} to {{ p.end|d }}</span>
+      {% if d.scope %} · {{ d.scope.territory }}{% endif %}
+      · data up to <span id="latest-label">{{ p.latest_data_date|d }}</span></p>
+  </div>
+  <div class="chips no-print">
+    {% for label, s, e in presets %}<a class="chip {% if s == p.start and e == p.end %}on{% endif %}" href="?start={{ s }}&end={{ e }}">{{ label }}</a>{% endfor %}
+    <form class="d-flex gap-1 align-items-center" method="get">
+      <input type="date" class="form-control form-control-sm" name="start" value="{{ p.start }}" aria-label="From">
+      <input type="date" class="form-control form-control-sm" name="end" value="{{ p.end }}" aria-label="To">
+      <button class="btn btn-sm btn-outline-secondary">Apply</button>
+    </form>
+    <div class="form-check form-switch ms-2 mb-0">
+      <input class="form-check-input" type="checkbox" role="switch" id="live-toggle" checked>
+      <label class="form-check-label live on" for="live-toggle" id="live-label"><span class="pulse"></span><span id="live-text">Live · every {{ refresh }}s</span></label>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3" id="kpis">
+  {% for k in d.kpis %}
+  <div class="col-sm-6 col-xl-{{ 3 if d.kpis|length >= 4 else 4 }}">
+    <div class="kpi {{ k.tone }} reveal d{{ loop.index }}" data-kpi="{{ k.key }}">
+      <div class="ic"><i class="bi bi-{{ k.icon }}"></i></div>
+      <div class="lbl">{{ k.label }}</div>
+      <div class="val" data-fmt="{{ k.fmt }}" data-value="{{ k.value }}">{% if k.fmt == 'inr' %}₹ {{ k.value|inr }}{% else %}{{ k.value|inr }}{% endif %}</div>
+      <div class="sub">{{ k.sub }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if d.sales %}
+<div class="row g-3 mb-3">
+  <div class="col-xl-8"><div class="panel h-100 reveal d3"><div class="ph"><h2><i class="bi bi-bar-chart-line"></i>Daily sales &amp; orders</h2><span class="muted" style="font-size:12px">taxable value (bars) · orders (line)</span></div>
+    <div class="pb"><div style="height:280px"><canvas id="chart-sales" aria-label="Daily sales and orders chart"></canvas></div></div></div></div>
+  <div class="col-xl-4"><div class="panel h-100 reveal d4"><div class="ph"><h2><i class="bi bi-pie-chart"></i>Orders by status</h2></div>
+    <div class="pb"><div style="height:280px"><canvas id="chart-status" aria-label="Orders by status chart"></canvas></div></div></div></div>
+</div>
+{% endif %}
+
+{% if d.production %}
+<div class="row g-3 mb-3">
+  <div class="col-xl-5"><div class="panel h-100 reveal d4"><div class="ph"><h2><i class="bi bi-gear-wide-connected"></i>Output vs wastage by product</h2></div>
+    <div class="pb"><div style="height:300px"><canvas id="chart-production" aria-label="Production by product chart"></canvas></div></div></div></div>
+  <div class="col-xl-7"><div class="panel h-100 reveal d5"><div class="ph"><h2><i class="bi bi-clipboard-data"></i>Latest production batches</h2>
+    <span class="muted" style="font-size:12px">material cost ₹ {{ d.production.material_cost_per_packet }}/packet in period</span></div>
+    <div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Batch</th><th>Date</th><th>Product</th><th class="num">Output</th><th class="num">Wastage</th><th>Yield</th></tr></thead>
+    <tbody id="tbl-batches">{% for b in d.production.recent %}<tr><td class="mono">{{ b.batch_no }}</td><td class="nw">{{ b.production_date|d }}</td><td>{{ b.product_name }}</td>
+      <td class="num">{{ b.actual_output_packets }}/{{ b.expected_output_packets }}</td><td class="num">{{ b.wastage_packets }}</td>
+      <td><span class="st st-{{ 'red' if b.yield_pct < 90 else ('amber' if b.yield_pct < 95 else 'green') }}">{{ b.yield_pct }}%</span>{% if b.yield_pct < 90 %} <span class="muted" style="font-size:11.5px">{{ b.wastage_reason }}</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+{% endif %}
+
+{% if d.inventory or d.receivables %}
+<div class="row g-3 mb-3">
+  {% if d.inventory %}
+  <div class="col-xl-{{ 7 if d.receivables else 12 }}"><div class="panel h-100 reveal d5"><div class="ph"><h2><i class="bi bi-exclamation-triangle"></i>Inventory alerts</h2>
+    <span class="muted" style="font-size:12px">{{ d.inventory.open_pos }} purchase orders awaiting delivery</span></div>
+    <div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Item</th><th>Type</th><th class="num">Available</th><th class="num">Level</th><th style="width:140px">Cover</th><th>Status</th></tr></thead>
+    <tbody id="tbl-alerts">
+    {% for a in d.inventory.rm_alerts %}<tr><td>{{ a.name }}</td><td class="muted">Raw material</td><td class="num">{{ a.balance|inr(1) }} {{ a.uom }}</td><td class="num">reorder {{ a.reorder_level|inr }}</td>
+      <td><div class="bar {{ 'red' if a.severity == 'Critical' }}"><span style="width:{{ [a.cover_pct, 100]|min }}%"></span></div><div class="muted" style="font-size:11px">{{ a.cover_pct }}% of reorder · {{ a.on_order|inr }} on order</div></td><td>{{ status(a.severity) }}</td></tr>{% endfor %}
+    {% for a in d.inventory.fg_alerts %}<tr><td>{{ a.name }}</td><td class="muted">Finished goods</td><td class="num">{{ a.free|inr }} pkts free</td><td class="num">safety {{ a.safety_stock|inr }}</td>
+      <td><div class="muted" style="font-size:11.5px">{{ a.in_stock|inr }} in stock − {{ a.reserved|inr }} reserved</div></td><td>{{ status(a.severity) }}</td></tr>{% endfor %}
+    {% if not d.inventory.rm_alerts and not d.inventory.fg_alerts %}<tr><td colspan="6" class="text-center muted py-4">All stock above reorder and safety levels.</td></tr>{% endif %}
+    </tbody></table></div></div></div>
+  {% endif %}
+  {% if d.receivables %}
+  <div class="col-xl-{{ 5 if d.inventory else 12 }}"><div class="panel h-100 reveal d6"><div class="ph"><h2><i class="bi bi-hourglass-split"></i>Receivables ageing</h2><span class="muted" style="font-size:12px">as of {{ d.receivables.as_of|d }}</span></div>
+    <div class="pb"><div style="height:170px"><canvas id="chart-ageing" aria-label="Receivables ageing chart"></canvas></div></div>
+    <div class="pb flush"><table class="tbl"><thead><tr><th>Most overdue customers</th><th class="num">Overdue ₹</th><th>Oldest due</th></tr></thead><tbody id="tbl-overdue">
+    {% for c in d.receivables.top_overdue %}<tr><td>{{ c.customer }} <span class="muted">· {{ c.city }}</span></td><td class="num">{{ c.overdue|inr }}</td><td class="nw">{{ c.oldest_due|d }}</td></tr>
+    {% else %}<tr><td colspan="3" class="text-center muted py-3">Nothing overdue.</td></tr>{% endfor %}</tbody></table></div></div></div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="row g-3">
+  {% if d.recent_orders %}
+  <div class="col-xl-{{ 7 if d.activity else 12 }}"><div class="panel h-100 reveal d6"><div class="ph"><h2><i class="bi bi-cart3"></i>Recent orders</h2>
+    {% if d.sales %}<span class="muted" style="font-size:12px">top seller: {{ d.sales.top_products[0].product if d.sales.top_products else '-' }}</span>{% endif %}</div>
+    <div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Channel</th><th class="num">Value ₹</th><th>Status</th></tr></thead>
+    <tbody id="tbl-orders">{% for o in d.recent_orders %}<tr><td class="mono">{{ o.order_no }}</td><td class="nw">{{ o.order_date|d }} <span class="muted">{{ o.order_time }}</span></td>
+      <td>{{ o.customer_name }} <span class="muted">· {{ o.city }}</span></td><td class="muted">{{ o.channel.split(' (')[0] }}</td><td class="num">{{ o.value|inr }}</td><td>{{ status(o.status) }}</td></tr>
+    {% else %}<tr><td colspan="6" class="text-center muted py-4">No orders yet.</td></tr>{% endfor %}</tbody></table></div></div></div>
+  {% endif %}
+  {% if d.activity %}
+  <div class="col-xl-{{ 5 if d.recent_orders else 12 }}"><div class="panel h-100 reveal d7"><div class="ph"><h2><i class="bi bi-activity"></i>Activity</h2>
+    <span class="muted" style="font-size:12px" id="activity-source">{{ 'live feed events' if d.activity.source == 'event_log' else 'latest recorded transactions' }}</span></div>
+    <ul class="feed" id="feed">{% for e in d.activity['items'] %}<li><div class="dot {{ e.module }}"><i class="bi bi-{{ {'Sales':'cart3','Billing':'receipt','Production':'gear','Accounts':'cash-coin','Purchase':'truck','Stores':'box-seam'}.get(e.module, 'dot') }}"></i></div>
+      <div><div class="t">{{ e.time }} · {{ e.module }} · <span class="mono">{{ e.ref }}</span></div><div class="x">{{ e.text }}</div></div></li>{% endfor %}</ul></div></div>
+  {% endif %}
+</div>
+
+<script type="application/json" id="dash-data">{{ d|tojson }}</script>
+<div id="dash-config" hidden data-api="{{ url_for('dashboard.api') }}" data-refresh="{{ refresh }}"
+     data-start="{{ request.args.get('start', '') }}" data-end="{{ request.args.get('end', '') }}"></div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

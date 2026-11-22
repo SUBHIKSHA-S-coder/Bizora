@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "macros.html" import status %}
+{% block title %}Users & Access{% endblock %}
+{% block crumbs %}Administration · <b>Users &amp; Access</b>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Users &amp; access</h1><p>Accounts come from the <span class="mono">users</span> table (unchanged). Passwords are kept only as hashes in <span class="mono">user_credentials</span>.</p></div>
+<a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin.security_log') }}"><i class="bi bi-journal-lock me-1"></i>Security log</a></div>
+<div class="panel mb-3 reveal"><div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Password</th><th>Hash</th><th style="width:420px">Actions</th></tr></thead><tbody>
+{% for u in rows %}{% set locked = u.locked_until and u.locked_until > now_iso %}
+<tr><td><b>{{ u.username }}</b><div class="muted" style="font-size:12px">{{ u.full_name }} · {{ u.user_id }}</div></td><td>{{ u.role }}</td>
+<td>{{ status('Locked' if locked else ('Enabled' if u.is_enabled and u.is_active else 'Disabled')) }}{% if u.failed_attempts %}<div class="muted" style="font-size:11.5px">{{ u.failed_attempts }} failed attempt(s)</div>{% endif %}</td>
+<td style="font-size:12.5px">{{ u.last_login_at or 'never' }}</td>
+<td style="font-size:12.5px">changed {{ (u.password_changed_at or '-')[:10] }}{% if u.must_change_password %}<div><span class="st st-amber">must change</span></div>{% endif %}</td>
+<td class="mono muted">{{ u.hash_method.split(':')[0] }}</td>
+<td><div class="d-flex flex-wrap gap-1">
+  <form method="post" class="d-flex gap-1" data-confirm="Set a temporary password for {{ u.username }}? They must change it at next sign-in.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="{{ u.user_id }}"><input type="hidden" name="action" value="reset">
+    <input class="form-control form-control-sm" type="password" name="temp_password" placeholder="Temporary password" minlength="8" required style="width:160px" autocomplete="new-password">
+    <button class="btn btn-sm btn-outline-secondary">Reset</button></form>
+  {% if locked %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="{{ u.user_id }}"><input type="hidden" name="action" value="unlock"><button class="btn btn-sm btn-outline-primary">Unlock</button></form>{% endif %}
+  {% if u.user_id != user.user_id %}<form method="post" data-confirm="{{ 'Disable' if u.is_enabled else 'Enable' }} {{ u.username }}?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="{{ u.user_id }}">
+    <input type="hidden" name="action" value="{{ 'disable' if u.is_enabled else 'enable' }}"><button class="btn btn-sm {{ 'btn-outline-danger' if u.is_enabled else 'btn-outline-success' }}">{{ 'Disable' if u.is_enabled else 'Enable' }}</button></form>{% endif %}
+</div></td></tr>{% endfor %}
+</tbody></table></div></div>
+<div class="panel reveal d2"><div class="ph"><h2><i class="bi bi-grid-3x3"></i>Role permissions (enforced on the server)</h2></div><div class="pb flush table-responsive"><table class="tbl">
+<thead><tr><th>Screen</th>{% for r in roles %}<th>{{ r.split(' (')[0] }}</th>{% endfor %}</tr></thead><tbody>
+{% for key, m in modules.items() %}<tr><td>{{ m[0] }}</td>{% for r in roles %}{% set ps = matrix[r] %}<td style="font-size:12px">
+  {% if key ~ '.edit' in ps %}<span class="st st-green">Edit</span>{% elif key ~ '.view' in ps %}<span class="st st-blue">View</span>{% else %}<span class="muted">-</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+{% for perm, label in [('dashboard.sales','Dashboard: sales & GST'),('dashboard.production','Dashboard: production'),('dashboard.inventory','Dashboard: inventory alerts'),('dashboard.receivables','Dashboard: receivables'),('dashboard.activity','Dashboard: activity feed'),('admin.users','Users & access'),('admin.security_log','Security log')] %}
+<tr><td>{{ label }}</td>{% for r in roles %}<td style="font-size:12px">{% if perm in matrix[r] %}<span class="st st-blue">{{ 'Own territory' if r == 'Salesman' and perm in ('dashboard.sales','dashboard.receivables') else 'Yes' }}</span>{% else %}<span class="muted">-</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block crumbs %}{{ section }} · <b>{{ title }}</b>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1><i class="bi bi-{{ icon }} me-2 muted"></i>{{ title }}</h1><p>{{ desc }}</p></div><span class="st st-amber">Planned for Phase 4</span></div>
+<div class="row g-3">
+  {% for label, n in stats %}<div class="col-sm-6 col-xl-3"><div class="kpi reveal d{{ loop.index }}"><div class="ic"><i class="bi bi-database"></i></div><div class="lbl">{{ label }}</div><div class="val">{{ n|inr }}</div><div class="sub">records in the database</div></div></div>{% endfor %}
+</div>
+<div class="panel mt-3 reveal d3" style="max-width:760px"><div class="pb">
+  <p class="mb-2">Access to this screen is already controlled by your role. The working screens are built in Phase 4.</p>
+  <div class="d-flex gap-2 flex-wrap align-items-center"><span class="muted" style="font-size:13px">Your role ({{ user.role }}) will be able to:</span>
+    {% for c in caps %}<span class="st st-green">{{ c }}</span>{% endfor %}</div>
+</div></div>
+{% endblock %}

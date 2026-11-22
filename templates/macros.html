@@ -1,0 +1,14 @@
+{% macro status(s) -%}
+{%- set m = {'Pending Verification':'amber','Pending Dispatch':'blue','Dispatched':'green','Cancelled':'grey',
+  'Critical':'red','Low':'amber','Enabled':'green','Disabled':'grey','Locked':'red','LOW YIELD':'red','OK':'green'} -%}
+<span class="st st-{{ m.get(s, 'grey') }}">{{ s }}</span>
+{%- endmacro %}
+
+{% macro kpi(label, path, fmt, value, sub='', icon='bar-chart', tone='', delay=1, subpath='', subfmt='') -%}
+<div class="kpi {{ tone }} reveal d{{ delay }}">
+  <div class="ic"><i class="bi bi-{{ icon }}"></i></div>
+  <div class="lbl">{{ label }}</div>
+  <div class="val" data-path="{{ path }}" data-fmt="{{ fmt }}">{% if fmt == 'inr' %}₹ {{ value|inr }}{% elif fmt == 'pct' %}{{ value }}%{% else %}{{ value|inr }}{% endif %}</div>
+  <div class="sub"{% if subpath %} data-sub="{{ subpath }}"{% endif %}>{{ sub }}</div>
+</div>
+{%- endmacro %}

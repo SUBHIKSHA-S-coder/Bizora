@@ -1,0 +1,9 @@
+{% extends "base.html" if user else "error_public.html" %}
+{% block title %}{{ code }}{% endblock %}
+{% block content %}
+<div class="panel reveal" style="max-width:560px"><div class="pb">
+  <div class="d-flex align-items-center gap-3 mb-2"><span class="st st-{{ 'red' if code in (403,500) else 'amber' }}">{{ code }}</span><h1 style="font-size:19px" class="m-0">{{ {400:'Request rejected',403:'Access denied',404:'Not found',405:'Not allowed',500:'Server error'}[code] }}</h1></div>
+  <p class="muted mb-3">{{ message }}</p>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('home') }}">Back to dashboard</a>
+</div></div>
+{% endblock %}

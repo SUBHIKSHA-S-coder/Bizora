@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Security Log{% endblock %}
+{% block crumbs %}Administration · <b>Security log</b>{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Security log</h1><p>Sign-ins, failed attempts, lockouts, password changes and denied access (latest 300). Passwords are never logged.</p></div>
+<form class="d-flex gap-2"><select class="form-select form-select-sm" name="event"><option value="">All events</option>{% for e in events %}<option {% if e == ev %}selected{% endif %}>{{ e }}</option>{% endfor %}</select><button class="btn btn-sm btn-outline-secondary">Filter</button></form></div>
+<div class="panel reveal"><div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Time</th><th>Event</th><th>User</th><th>IP</th><th>Detail</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="mono">{{ r.event_time }}</td>
+<td><span class="st st-{{ 'green' if r.event in ('LOGIN_SUCCESS','PASSWORD_CHANGED','ACCOUNT_ENABLED','ACCOUNT_UNLOCKED') else ('red' if r.event in ('ACCOUNT_LOCKED','ACCESS_DENIED','LOGIN_BLOCKED') else ('amber' if 'FAIL' in r.event else 'grey')) }}">{{ r.event }}</span></td>
+<td>{{ r.username or '-' }}</td><td class="mono">{{ r.ip_address or '-' }}</td><td style="font-size:12.5px">{{ r.detail or '' }}</td></tr>
+{% else %}<tr><td colspan="5" class="text-center muted py-4">No events yet.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}
