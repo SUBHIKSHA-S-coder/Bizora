@@ -1,7 +1,8 @@
 """Phase 5 costing - read-only calculations from existing records.
 
 Cost per packet for a month =
-    actual material cost of the month's completed batches (from material issues at weighted-average cost)
+    actual material + packaging cost of the month's completed batches (issued at moving weighted-average cost)
+  + overheads recorded against a run (labour, power/gas: table batch_overheads) - charged to that run's product
   + manufacturing overhead of the month (expenses with cost_type 'Manufacturing overhead'),
     shared between products in proportion to kg produced.
 
@@ -56,11 +57,17 @@ def cost_sheet(con, month):
     sold = {r[0]: (r[1], r[2]) for r in con.execute(
         "SELECT ii.product_id, SUM(ii.qty_packets), SUM(ii.taxable_value) FROM invoice_items ii JOIN invoices i USING(invoice_no) "
         "WHERE substr(i.invoice_date,1,7)=? GROUP BY ii.product_id", (month,))}
+    try:
+        run_oh = dict(con.execute("SELECT b.product_id, SUM(o.amount) FROM batch_overheads o JOIN production_batches b USING(batch_no) "
+                                  "WHERE substr(b.production_date,1,7)=? AND b.actual_output_packets IS NOT NULL GROUP BY b.product_id", (month,)).fetchall())
+    except Exception:
+        run_oh = {}
     rows = []
     for b in batches:
         kg = b["packets"] * b["net_weight_g"] / 1000
         mat = b["material"] / b["packets"]
-        oh = (mfg * kg / total_kg / b["packets"]) if total_kg and mfg else 0.0
+        direct = (run_oh.get(b["product_id"]) or 0) / b["packets"]
+        oh = ((mfg * kg / total_kg / b["packets"]) if total_kg and mfg else 0.0) + direct
         cost = mat + oh
         qty_sold, value_sold = sold.get(b["product_id"], (0, 0))
         realised = value_sold / qty_sold if qty_sold else None
@@ -70,18 +77,19 @@ def cost_sheet(con, month):
             material_cost=round(b["material"], 2), wastage_cost=round(b["wastage_cost"] or 0, 2),
             material_per_packet=round(mat, 2), standard_material_per_packet=std.get(b["product_id"]),
             material_variance=round(mat - std.get(b["product_id"], mat), 2),
-            overhead_per_packet=round(oh, 2), cost_per_packet=round(cost, 2),
+            overhead_per_packet=round(oh, 2), run_overhead_per_packet=round(direct, 2), cost_per_packet=round(cost, 2),
             selling_rate=b["selling_rate"], margin_per_packet=round(b["selling_rate"] - cost, 2),
             margin_pct=round((b["selling_rate"] - cost) * 100 / b["selling_rate"], 1),
             packets_sold=qty_sold, realised_rate=round(realised, 2) if realised else None,
             gross_margin_on_sales=round((realised - cost) * qty_sold, 2) if realised else None))
     totals = dict(packets=sum(r["packets"] for r in rows), material=round(sum(r["material_cost"] for r in rows), 2),
                   wastage_cost=round(sum(r["wastage_cost"] for r in rows), 2), overhead=mfg, other_expenses=other,
+                  run_overheads=round(sum(run_oh.values()), 2),
                   kg=round(total_kg, 1), overhead_per_kg=round(mfg / total_kg, 2) if total_kg and mfg else 0.0,
-                  production_cost=round(sum(r["material_cost"] for r in rows) + (mfg if rows else 0), 2),
+                  production_cost=round(sum(r["material_cost"] for r in rows) + (mfg if rows else 0) + sum(run_oh.values()), 2),
                   loss_makers=[r["product_name"] for r in rows if r["margin_per_packet"] < 0])
     warnings = []
-    if rows and not mfg:
+    if rows and not mfg and not run_oh:
         warnings.append(f"No manufacturing overhead is recorded for {month}. Cost per packet shows material only and is understated "
                         f"until the month's wages, power, fuel and rent are entered.")
     return dict(month=month, rows=rows, totals=totals, warnings=warnings)

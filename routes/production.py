@@ -39,10 +39,15 @@ def detail(batch_no):
         action = request.form.get("action")
         if action == "issue" and can(P.PRODUCTION_ISSUE):
             issues = {k[4:]: v for k, v in request.form.items() if k.startswith("qty_")}
-            act(lambda: T.issue_materials(business_write(), g.user, batch_no, issues), "Materials issued - raw material stock reduced.")
+            units = {k[5:]: v for k, v in request.form.items() if k.startswith("unit_")}
+            act(lambda: T.issue_materials(business_write(), g.user, batch_no, issues, units), "Materials issued - raw material stock reduced.")
         elif action == "complete" and can("production.edit"):
-            act(lambda: T.complete_batch(business_write(), g.user, batch_no, request.form.get("actual_output"), request.form.get("wastage_reason")),
-                "Batch completed - finished goods stock increased.")
+            act(lambda: T.complete_batch(business_write(), g.user, batch_no, request.form.get("actual_output"), request.form.get("wastage_reason"),
+                                         request.form.get("damaged_packaging"), request.form.get("cartons_used")),
+                "Batch completed - finished goods stock increased, packaging consumed from the actual packing.")
+        elif action == "overhead" and can(P.RUN_OVERHEAD):
+            act(lambda: T.add_run_overhead(business_write(), g.user, batch_no, request.form.get("category"), request.form.get("amount"),
+                                           request.form.get("note")), "Overhead added to the run - cost per packet updated.")
         elif action == "cancel" and can("production.edit"):
             act(lambda: T.cancel_batch(business_write(), g.user, batch_no), "Batch cancelled.")
         else:
@@ -52,4 +57,9 @@ def detail(batch_no):
     cons = con.execute("SELECT c.*, m.rm_name, m.uom FROM production_material_consumption c JOIN raw_materials m USING(rm_id) WHERE batch_no=? ORDER BY c.id",
                        (batch_no,)).fetchall()
     trail = con.execute("SELECT * FROM app_audit_trail WHERE reference_no=? ORDER BY id", (batch_no,)).fetchall()
-    return render_template("production/detail.html", b=b, req=req, cons=cons, trail=trail, reasons=T.WASTAGE_REASONS)
+    ppc = con.execute("SELECT packets_per_carton FROM products WHERE product_id=?", (b["product_id"],)).fetchone()[0]
+    overheads = con.execute("SELECT * FROM batch_overheads WHERE batch_no=? ORDER BY id", (batch_no,)).fetchall()
+    cats = {r["rm_id"]: r["category"] for r in con.execute("SELECT rm_id, category FROM raw_materials")}
+    return render_template("production/detail.html", b=b, req=req, cons=cons, trail=trail, reasons=T.WASTAGE_REASONS, ppc=ppc,
+                           var=T.run_variance(con, batch_no), cost=T.run_cost(con, batch_no) if cons else None, overheads=overheads,
+                           oh_cats=T.OVERHEAD_CATEGORIES, cats=cats, packaging=T.PACKAGING, entry_units=__import__("services.units", fromlist=["x"]).ENTRY_UNITS)

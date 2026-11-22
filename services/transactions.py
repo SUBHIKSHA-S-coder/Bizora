@@ -7,13 +7,21 @@ Rules
     production_workflow  - Planned -> Materials Issued -> Completed / Cancelled for app-created batches
     app_audit_trail      - who did what, when, with before/after values
     stock_adjustments    - approved stock-count differences posted to the ledgers (Phase 6)
+    app_settings         - variance tolerance, distributor discount (Phase 10)
+    batch_overheads      - labour / power / gas recorded against a production run (Phase 10)
+    production_run_extras- damaged packaging and cartons used, recorded with the output (Phase 10)
+    credit_notes         - posted invoices are cancelled by a credit note, never deleted (Phase 10)
+    offline_order_refs   - de-duplicates orders sent again by a phone after being offline (Phase 10)
 * Stock balances are always taken from the latest ledger row inside the lock, so the app and
   live_feed.py never overwrite each other's movements.
 """
 import json
 import math
+from decimal import Decimal
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
+
+from . import money as M, units as U
 
 COMPANY_STATE = "Tamil Nadu"
 DISTRIBUTOR_DISCOUNT_PCT = 2.0
@@ -64,7 +72,58 @@ CREATE TABLE IF NOT EXISTS stock_adjustments (
     approved_by    TEXT NOT NULL,
     posted_at      TEXT NOT NULL
 );
+
+-- Phase 10 (NIT benchmark compliance)
+CREATE TABLE IF NOT EXISTS app_settings (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL,
+    updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS batch_overheads (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    batch_no    TEXT NOT NULL REFERENCES production_batches(batch_no),
+    category    TEXT NOT NULL CHECK (category IN ('Labour','Power/Gas','Other')),
+    amount      REAL NOT NULL CHECK (amount > 0),
+    note        TEXT,
+    recorded_by TEXT NOT NULL,
+    recorded_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS production_run_extras (
+    batch_no          TEXT PRIMARY KEY REFERENCES production_batches(batch_no),
+    damaged_packaging INTEGER NOT NULL DEFAULT 0,   -- e.g. pouches torn while filling (consumed, not in a good packet)
+    cartons_used      INTEGER,
+    loose_packets     INTEGER
+);
+CREATE TABLE IF NOT EXISTS credit_notes (
+    cn_no          TEXT PRIMARY KEY,
+    cn_date        TEXT NOT NULL,
+    invoice_no     TEXT NOT NULL UNIQUE REFERENCES invoices(invoice_no),
+    customer_id    TEXT NOT NULL,
+    reason         TEXT NOT NULL,
+    taxable_value  REAL NOT NULL, cgst REAL NOT NULL, sgst REAL NOT NULL, igst REAL NOT NULL, total REAL NOT NULL,
+    goods_returned INTEGER NOT NULL,
+    created_by     TEXT NOT NULL,
+    created_at     TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS offline_order_refs (
+    client_ref  TEXT PRIMARY KEY,
+    order_no    TEXT NOT NULL,
+    user_id     TEXT NOT NULL,
+    received_at TEXT NOT NULL
+);
 """
+
+DEFAULT_SETTINGS = {"variance_tolerance_pct": "3", "distributor_discount_pct": str(DISTRIBUTOR_DISCOUNT_PCT)}
+OVERHEAD_CATEGORIES = ["Labour", "Power/Gas", "Other"]
+PACKAGING = "Packing Material"
+
+
+def setting(con, key):
+    try:
+        r = con.execute("SELECT value FROM app_settings WHERE key=?", (key,)).fetchone()
+    except Exception:                                   # table not created yet (very old database)
+        r = None
+    return float(r[0] if r else DEFAULT_SETTINGS[key])
 
 
 class BusinessError(Exception):
@@ -134,7 +193,8 @@ def _max_suffix(con, sql):
 def next_no(con, kind, on_date=None):
     spec = {"SO": ("SELECT order_no FROM sales_orders", "SO-{:05d}"),
             "PB": ("SELECT batch_no FROM production_batches", "PB-{:05d}"),
-            "INV": ("SELECT invoice_no FROM invoices", "INV/" + fy(on_date or today()) + "/{:05d}"),
+            "INV": (f"SELECT invoice_no FROM invoices WHERE invoice_no LIKE 'INV/{fy(on_date or today())}/%'", "INV/" + fy(on_date or today()) + "/{:05d}"),
+            "CN": (f"SELECT cn_no FROM credit_notes WHERE cn_no LIKE 'CN/{fy(on_date or today())}/%'", "CN/" + fy(on_date or today()) + "/{:04d}"),
             "DC": ("SELECT dispatch_no FROM dispatches", "DC-{:05d}"),
             "RCPT": ("SELECT receipt_no FROM customer_payments", "RCPT-{:05d}"),
             "PO": ("SELECT po_no FROM purchase_orders", "PO-{:04d}"),
@@ -327,8 +387,15 @@ def order_lines(con, order_no):
                        "JOIN products p USING(product_id) WHERE order_no=? ORDER BY i.id", (order_no,)).fetchall()
 
 
-def create_order(con, user, customer_id, lines, channel):
-    """lines: [(product_id, cartons)]. Salesmen order in whole cartons; only for customers in their territory."""
+def create_order(con, user, customer_id, lines, channel, client_ref=None, queued_at=None):
+    """lines: [(product_id, qty)] in cartons, or [(product_id, qty, 'packets'|'cartons')].
+    Salesmen can order only for customers in their territory. client_ref (from a phone that was offline) makes the
+    call idempotent: sending the same order twice returns the first order number."""
+    if client_ref:
+        ref = str(client_ref)[:64]
+        r = con.execute("SELECT order_no FROM offline_order_refs WHERE client_ref=?", (ref,)).fetchone()
+        if r:
+            return r[0]
     cust = con.execute("SELECT * FROM customers WHERE customer_id=?", (customer_id,)).fetchone()
     if not cust:
         raise BusinessError("Select a customer.")
@@ -337,26 +404,77 @@ def create_order(con, user, customer_id, lines, channel):
     if channel not in CHANNELS:
         raise BusinessError("Choose how the order was received.")
     clean = {}
-    for pid, cartons in lines:
-        if pid and str(cartons).strip() not in ("", "0"):
-            clean[pid] = clean.get(pid, 0) + _num(cartons, "Cartons", integer=True)
+    for line in lines:
+        pid, qty, unit = (tuple(line) + ("cartons",))[:3]
+        if pid and str(qty).strip() not in ("", "0"):
+            p = con.execute("SELECT packets_per_carton FROM products WHERE product_id=?", (pid,)).fetchone()
+            if not p:
+                raise BusinessError(f"Unknown product {pid}.")
+            try:
+                n = U.packets(str(qty).strip(), unit or "cartons", p[0])
+            except (U.UnitError, ArithmeticError, ValueError) as e:
+                raise BusinessError(f"Quantity for {pid}: {e}.")
+            clean[pid] = clean.get(pid, 0) + n
     if not clean:
-        raise BusinessError("Enter a carton quantity for at least one product.")
+        raise BusinessError("Enter a quantity for at least one product.")
     with tx(con):
         ono, now = next_no(con, "SO"), datetime.now()
         insert(con, "sales_orders", dict(order_no=ono, order_date=now.date().isoformat(), order_time=now.strftime("%H:%M"),
                                          customer_id=customer_id, salesman_id=cust["salesman_id"], channel=channel,
                                          status="Pending Verification", verified_by=None, verified_date=None, remarks="", invoice_no=""))
-        total, items = 0, []
-        for pid, cartons in clean.items():
+        total, items = Decimal(0), []
+        for pid, qty in clean.items():
             p = con.execute("SELECT * FROM products WHERE product_id=?", (pid,)).fetchone()
-            if not p:
-                raise BusinessError(f"Unknown product {pid}.")
-            qty = cartons * p["packets_per_carton"]; amt = r2(qty * p["selling_rate"]); total += amt
-            insert(con, "sales_order_items", dict(order_no=ono, product_id=pid, qty_packets=qty, rate=p["selling_rate"], line_amount=amt))
-            items.append(dict(product_id=pid, cartons=cartons, packets=qty, rate=p["selling_rate"]))
-        audit(con, user, "ORDER_CREATED", "Sales", ono, r2(total), f"{cust['customer_name']} via {channel}", None, dict(items=items))
+            amt = M.line_taxable(qty, p["selling_rate"]); total += amt
+            insert(con, "sales_order_items", dict(order_no=ono, product_id=pid, qty_packets=qty, rate=p["selling_rate"], line_amount=M.f(amt)))
+            items.append(dict(product_id=pid, packets=qty, cartons=U.packets_text(qty, p["packets_per_carton"]), rate=p["selling_rate"]))
+        audit(con, user, "ORDER_CREATED", "Sales", ono, M.f(total), f"{cust['customer_name']} via {channel}" + (f" (taken offline on the phone at {queued_at}, synced later)" if queued_at else ""),
+              None, dict(items=items))
+        if client_ref:
+            con.execute("INSERT INTO offline_order_refs (client_ref, order_no, user_id, received_at) VALUES (?,?,?,?)",
+                        (str(client_ref)[:64], ono, user["user_id"], now_str()))
     return ono
+
+
+def edit_order(con, user, order_no, changes):
+    """Admin corrects quantity (packets) or price of lines before approving. changes = {item_id: (qty_packets, rate)}."""
+    with tx(con):
+        o = con.execute("SELECT status FROM sales_orders WHERE order_no=?", (order_no,)).fetchone()
+        if not o or o["status"] != "Pending Verification":
+            raise BusinessError("Only orders awaiting verification can be edited.")
+        before, after = [], []
+        for it in con.execute("SELECT i.*, p.product_name FROM sales_order_items i JOIN products p USING(product_id) WHERE order_no=?", (order_no,)).fetchall():
+            if it["id"] not in changes:
+                continue
+            q, rate = changes[it["id"]]
+            q = _num(q, f"Packets of {it['product_name']}", integer=True)
+            rate = _num(rate, f"Price of {it['product_name']}")
+            if q == it["qty_packets"] and abs(rate - it["rate"]) < 1e-9:
+                continue
+            amt = M.line_taxable(q, rate)
+            con.execute("UPDATE sales_order_items SET qty_packets=?, rate=?, line_amount=? WHERE id=?", (q, rate, M.f(amt), it["id"]))
+            before.append(dict(product=it["product_name"], packets=it["qty_packets"], rate=it["rate"]))
+            after.append(dict(product=it["product_name"], packets=q, rate=rate))
+        if not after:
+            raise BusinessError("Nothing was changed.")
+        audit(con, user, "ORDER_EDITED", "Sales", order_no, None, "; ".join(f"{a['product']}: {b['packets']}→{a['packets']} pkts @ ₹{b['rate']}→₹{a['rate']}"
+                                                                         for b, a in zip(before, after)), dict(lines=before), dict(lines=after))
+
+
+def reject_order(con, user, order_no, reason):
+    reason = (reason or "").strip()
+    if len(reason) < 3:
+        raise BusinessError("Give a reason for rejecting the order - the salesman will see it.")
+    with tx(con):
+        o = con.execute("SELECT status FROM sales_orders WHERE order_no=?", (order_no,)).fetchone()
+        if not o or o["status"] != "Pending Verification":
+            raise BusinessError("Only orders awaiting verification can be rejected.")
+        con.execute("UPDATE sales_orders SET status='Rejected', remarks=? WHERE order_no=?", (reason[:200], order_no))
+        audit(con, user, "ORDER_REJECTED", "Sales", order_no, None, reason[:200], dict(status="Pending Verification"), dict(status="Rejected"))
+
+
+SALESMAN_STATUS = {"Pending Verification": "Submitted", "Pending Dispatch": "Approved", "Dispatched": "Invoiced & dispatched",
+                   "Rejected": "Rejected", "Cancelled": "Cancelled"}
 
 
 def customer_exposure(con, customer_id):
@@ -529,42 +647,55 @@ def plan_batches(con, user, product_id, count, shift):
     return made
 
 
-def issue_materials(con, user, batch_no, issues):
-    """Store keeper issues raw materials for a planned batch. issues = {rm_id: quantity actually issued}."""
+def issue_materials(con, user, batch_no, issues, units=None):
+    """Issue materials for a planned batch. issues = {rm_id: quantity actually issued}, units = {rm_id: unit typed}.
+    Packaging (pouches, cartons) left blank is issued when output is recorded - from the actual packets packed."""
     with tx(con):
         if batch_status(con, batch_no) != "Planned":
             raise BusinessError("Materials can be issued only to a batch in 'Planned' status.")
         b = con.execute("SELECT * FROM production_batches WHERE batch_no=?", (batch_no,)).fetchone()
         h, lines = bom_for(con, b["product_id"])
         rates, bal, qty = rm_avg_rates(con), rm_balances(con), {}
+        deferred = []
         for l in lines:
             raw = issues.get(l["rm_id"], l["qty_per_batch"])
+            if str(raw).strip() == "" and l["category"] == PACKAGING:
+                deferred.append(l["rm_id"]); continue
             q = _num(raw, f"Issued quantity of {l['rm_name']}")
-            if l["uom"] == "pcs" and q != int(q):
-                raise BusinessError(f"{l['rm_name']} is issued in whole pieces.")
+            try:
+                q = U.to_stock_unit(q, (units or {}).get(l["rm_id"]) or l["uom"], l["uom"])
+            except U.UnitError as e:
+                raise BusinessError(f"{l['rm_name']} is issued in whole pieces." if "whole" in str(e) else f"{l['rm_name']}: {e}.")
+            if q <= 0:
+                raise BusinessError(f"Issued quantity of {l['rm_name']} must be more than zero.")
             if q > l["qty_per_batch"] * 1.25:
                 raise BusinessError(f"{l['rm_name']}: {q:g} is more than 25% above the BOM ({l['qty_per_batch']:g}). Check the quantity.")
             if q > bal.get(l["rm_id"], 0) + 1e-9:
                 raise BusinessError(f"Not enough {l['rm_name']}: need {q:g} {l['uom']}, stock is {bal.get(l['rm_id'], 0):g}. Raise a purchase order first.")
             qty[l["rm_id"]] = q
         d, cost = today(), 0
-        for l in lines:
+        for l in [l for l in lines if l["rm_id"] in qty]:
             q, rate = qty[l["rm_id"]], rates.get(l["rm_id"], l["std_rate"])
             cost += q * rate
             _post_rm(con, d, l["rm_id"], "PRODUCTION ISSUE", batch_no, 0, q, rate)
             insert(con, "production_material_consumption", dict(batch_no=batch_no, production_date=d, product_id=b["product_id"], rm_id=l["rm_id"],
                                                                 standard_qty=l["qty_per_batch"], actual_qty_issued=r3(q), variance_qty=r3(q - l["qty_per_batch"]),
                                                                 variance_pct=round((q - l["qty_per_batch"]) / l["qty_per_batch"] * 100, 2),
-                                                                rate=r2(rate), actual_cost=r2(q * rate)))
+                                                                rate=round(rate, 4), actual_cost=r2(q * rate)))
         con.execute("UPDATE production_batches SET material_cost=? WHERE batch_no=?", (r2(cost), batch_no))
         con.execute("UPDATE production_workflow SET status='Materials Issued', issued_by=?, issued_at=? WHERE batch_no=?", (user["user_id"], now_str(), batch_no))
-        over = [l["rm_name"] for l in lines if qty[l["rm_id"]] > l["qty_per_batch"] + 1e-9]
+        over = [l["rm_name"] for l in lines if l["rm_id"] in qty and qty[l["rm_id"]] > l["qty_per_batch"] + 1e-9]
         audit(con, user, "MATERIALS_ISSUED", "Stores", batch_no, r2(cost),
-              f"{len(lines)} materials issued" + (f"; above BOM: {', '.join(over)}" if over else ""), None, dict(issued=qty))
+              f"{len(qty)} materials issued" + (f"; above BOM: {', '.join(over)}" if over else "") +
+              (f"; {len(deferred)} packaging item(s) to be issued with the output" if deferred else ""), None, dict(issued=qty, packaging_at_output=deferred))
 
 
-def complete_batch(con, user, batch_no, actual_output, wastage_reason):
+def complete_batch(con, user, batch_no, actual_output, wastage_reason, damaged_packaging=None, cartons_used=None):
+    """Record good output. Packaging not issued earlier is consumed now from what was actually packed:
+    per-packet items (pouches, labels) = good packets + damaged; cartons = cartons actually used (default: full cartons)."""
     actual = _num(actual_output, "Actual output", integer=True)
+    damaged = _num(damaged_packaging or 0, "Damaged packaging", integer=True, allow_zero=True)
+    cartons_in = None if str(cartons_used if cartons_used is not None else "").strip() == "" else _num(cartons_used, "Cartons used", integer=True, allow_zero=True)
     with tx(con):
         if batch_status(con, batch_no) != "Materials Issued":
             raise BusinessError("Only batches with materials issued can be completed.")
@@ -577,6 +708,37 @@ def complete_batch(con, user, batch_no, actual_output, wastage_reason):
         if actual < exp and not reason:
             raise BusinessError("Give a wastage reason when output is below the expected quantity.")
         d, waste = today(), exp - actual
+        # packaging consumed with the output
+        h, lines = bom_for(con, b["product_id"])
+        done = {r[0] for r in con.execute("SELECT rm_id FROM production_material_consumption WHERE batch_no=?", (batch_no,))}
+        ppc = con.execute("SELECT packets_per_carton FROM products WHERE product_id=?", (b["product_id"],)).fetchone()[0]
+        rates, extra_cost, cartons_rec = rm_avg_rates(con), 0.0, None
+        for l in lines:
+            if l["rm_id"] in done:
+                continue
+            if l["qty_per_packet"] >= 0.999:                      # one (or more) per packet: pouch, label
+                q = int(round(l["qty_per_packet"] * actual)) + damaged
+            else:                                                  # a carton holds 1/qty_per_packet packets
+                q = cartons_in if cartons_in is not None else actual // ppc
+                if q * ppc > actual + ppc - 1:
+                    raise BusinessError(f"{q} cartons is more than {actual} packets need.")
+                cartons_rec = q
+            if q > rm_balance(con, l["rm_id"]) + 1e-9:
+                raise BusinessError(f"Not enough {l['rm_name']}: need {q}, stock is {rm_balance(con, l['rm_id']):g}.")
+            rate = rates.get(l["rm_id"], l["std_rate"])
+            extra_cost += q * rate
+            if q:
+                _post_rm(con, d, l["rm_id"], "PRODUCTION ISSUE", batch_no, 0, q, rate)
+            insert(con, "production_material_consumption", dict(batch_no=batch_no, production_date=d, product_id=b["product_id"], rm_id=l["rm_id"],
+                                                                standard_qty=l["qty_per_batch"], actual_qty_issued=q, variance_qty=r3(q - l["qty_per_batch"]),
+                                                                variance_pct=round((q - l["qty_per_batch"]) / l["qty_per_batch"] * 100, 2),
+                                                                rate=round(rate, 4), actual_cost=r2(q * rate)))
+        if extra_cost:
+            con.execute("UPDATE production_batches SET material_cost=? WHERE batch_no=?", (r2((b["material_cost"] or 0) + extra_cost), batch_no))
+        con.execute("INSERT OR REPLACE INTO production_run_extras (batch_no, damaged_packaging, cartons_used, loose_packets) VALUES (?,?,?,?)",
+                    (batch_no, damaged, cartons_rec, actual - cartons_rec * ppc if cartons_rec is not None else None))
+        b = con.execute("SELECT b.*, p.product_name, p.net_weight_g FROM production_batches b JOIN products p USING(product_id) WHERE batch_no=?",
+                        (batch_no,)).fetchone()
         _post_fg(con, d, b["product_id"], "PRODUCTION", batch_no, actual, 0)
         con.execute("UPDATE production_batches SET production_date=?, actual_output_packets=?, wastage_packets=?, wastage_kg=?, yield_pct=?, "
                     "wastage_reason=?, material_cost_per_packet=?, qc_status='Passed' WHERE batch_no=?",
@@ -584,7 +746,69 @@ def complete_batch(con, user, batch_no, actual_output, wastage_reason):
                      r2(b["material_cost"] / actual), batch_no))
         con.execute("UPDATE production_workflow SET status='Completed', completed_by=?, completed_at=? WHERE batch_no=?", (user["user_id"], now_str(), batch_no))
         audit(con, user, "BATCH_COMPLETED", "Production", batch_no, b["material_cost"],
-              f"{b['product_name']}: {actual}/{exp} packets, yield {actual / exp * 100:.1f}%, wastage {waste}" + (f" ({reason})" if waste else ""))
+              f"{b['product_name']}: {actual}/{exp} packets, yield {actual / exp * 100:.1f}%, wastage {waste}" + (f" ({reason})" if waste else "") +
+              (f"; {damaged} packaging damaged" if damaged else "") + (f"; {cartons_rec} cartons used" if cartons_rec is not None else ""))
+
+
+def run_variance(con, batch_no):
+    """Planned vs actual for one run, with flags beyond the tolerance (app_settings.variance_tolerance_pct, default 3%).
+    Ingredients are flagged in both directions; packaging only when MORE is used than planned (using fewer
+    cartons is not waste - the loose packets are shown instead). Yield is flagged in both directions."""
+    tol = setting(con, "variance_tolerance_pct")
+    b = con.execute("SELECT b.*, p.product_name FROM production_batches b JOIN products p USING(product_id) WHERE batch_no=?", (batch_no,)).fetchone()
+    if not b:
+        return None
+    lines = []
+    for c in con.execute("SELECT c.*, m.rm_name, m.uom, m.category FROM production_material_consumption c JOIN raw_materials m USING(rm_id) "
+                         "WHERE batch_no=? ORDER BY c.id", (batch_no,)).fetchall():
+        pct = round((c["actual_qty_issued"] - c["standard_qty"]) / c["standard_qty"] * 100, 2) if c["standard_qty"] else 0.0
+        pack = c["category"] == PACKAGING
+        flag = (pct > tol + 1e-9) if pack else (abs(pct) > tol + 1e-9)
+        lines.append(dict(rm_id=c["rm_id"], rm_name=c["rm_name"], uom=c["uom"], packaging=pack, standard=c["standard_qty"], actual=c["actual_qty_issued"],
+                          variance=r3(c["actual_qty_issued"] - c["standard_qty"]), pct=pct, flag=flag, rate=c["rate"], cost=c["actual_cost"]))
+    y = None
+    if b["actual_output_packets"] is not None:
+        ypct = round((b["actual_output_packets"] - b["expected_output_packets"]) / b["expected_output_packets"] * 100, 2)
+        y = dict(expected=b["expected_output_packets"], actual=b["actual_output_packets"], pct=ypct, flag=abs(ypct) > tol + 1e-9)
+    ex = con.execute("SELECT * FROM production_run_extras WHERE batch_no=?", (batch_no,)).fetchone()
+    return dict(batch=dict(b), lines=lines, yield_=y, tolerance=tol, extras=dict(ex) if ex else None,
+                flags=[l["rm_name"] for l in lines if l["flag"]] + (["Yield"] if y and y["flag"] else []))
+
+
+def add_run_overhead(con, user, batch_no, category, amount, note=""):
+    if category not in OVERHEAD_CATEGORIES:
+        raise BusinessError("Choose Labour, Power/Gas or Other.")
+    amt = M.rupees(_num(amount, "Amount"))
+    with tx(con):
+        st = batch_status(con, batch_no)
+        if st not in ("Materials Issued", "Completed"):
+            raise BusinessError("Overheads can be added once materials are issued.")
+        con.execute("INSERT INTO batch_overheads (batch_no, category, amount, note, recorded_by, recorded_at) VALUES (?,?,?,?,?,?)",
+                    (batch_no, category, M.f(amt), (note or "").strip()[:80], user["user_id"], now_str()))
+        audit(con, user, "RUN_OVERHEAD_ADDED", "Costing", batch_no, M.f(amt), f"{category} ₹ {amt:,.2f}" + (f" - {note.strip()[:80]}" if note else ""))
+
+
+def run_cost(con, batch_no):
+    """Cost of one run: materials & packaging at moving weighted-average cost when issued + overheads recorded for the run.
+    Cost per packet = total / good packets (Decimal, rounded to paise once at the end)."""
+    b = con.execute("SELECT b.*, p.selling_rate, p.product_name FROM production_batches b JOIN products p USING(product_id) WHERE batch_no=?", (batch_no,)).fetchone()
+    if not b:
+        return None
+    cons = con.execute("SELECT c.rm_id, m.rm_name, m.category, c.actual_qty_issued, c.rate, c.actual_cost FROM production_material_consumption c "
+                       "JOIN raw_materials m USING(rm_id) WHERE batch_no=? ORDER BY c.id", (batch_no,)).fetchall()
+    ingredients = sum((M.D(c["actual_cost"]) for c in cons if c["category"] != PACKAGING), Decimal(0))
+    packaging = sum((M.D(c["actual_cost"]) for c in cons if c["category"] == PACKAGING), Decimal(0))
+    oh = {cat: M.D(v) for cat, v in con.execute("SELECT category, SUM(amount) FROM batch_overheads WHERE batch_no=? GROUP BY category", (batch_no,))}
+    overheads = sum(oh.values(), Decimal(0))
+    total = ingredients + packaging + overheads
+    good = b["actual_output_packets"]
+    per = M.rupees(total / good) if good else None
+    return dict(batch_no=batch_no, product=b["product_name"], ingredients=M.f(ingredients), packaging=M.f(packaging),
+                overheads={k: M.f(v) for k, v in oh.items()}, overhead_total=M.f(overheads), total=M.f(total), good=good,
+                per_packet=float(per) if per is not None else None, selling_rate=b["selling_rate"],
+                margin=float(M.rupees(M.D(b["selling_rate"]) - per)) if per is not None else None,
+                margin_pct=float(M.rupees((M.D(b["selling_rate"]) - per) * 100 / M.D(b["selling_rate"]))) if per is not None else None,
+                lines=[dict(c) for c in cons], method="Moving weighted-average cost at the time of issue")
 
 
 def cancel_batch(con, user, batch_no):
@@ -612,18 +836,21 @@ def invoice_and_dispatch(con, user, order_no, vehicle_no, driver_name):
             raise BusinessError("Not enough finished stock: " + "; ".join(short) + ". Complete production first.")
         d = today(); ino, dno = next_no(con, "INV", d), next_no(con, "DC")
         inter = c["state"] != COMPANY_STATE
-        disc = DISTRIBUTOR_DISCOUNT_PCT if c["customer_type"] == "Distributor" else 0.0
-        sub = cg_t = ig_t = 0; cartons = 0; rows = []
+        disc = setting(con, "distributor_discount_pct") if c["customer_type"] == "Distributor" else 0.0
+        sub = cg_t = ig_t = Decimal(0); cartons = 0; rows = []
         for l in lines:
-            taxable = r2(l["qty_packets"] * l["rate"] * (1 - disc / 100)); g = l["gst_rate"]
-            cg = 0 if inter else r2(taxable * g / 200); ig = r2(taxable * g / 100) if inter else 0
+            taxable = M.line_taxable(l["qty_packets"], l["rate"], disc); g = l["gst_rate"]
+            cg, sg, ig = M.gst_split(taxable, g, inter)
             rows.append(dict(invoice_no=ino, product_id=l["product_id"], hsn_code=l["hsn_code"], qty_packets=l["qty_packets"], rate=l["rate"],
-                             discount_pct=disc, taxable_value=taxable, gst_rate=g, cgst=cg, sgst=cg, igst=ig, line_total=r2(taxable + 2 * cg + ig)))
+                             discount_pct=disc, taxable_value=M.f(taxable), gst_rate=g, cgst=M.f(cg), sgst=M.f(sg), igst=M.f(ig),
+                             line_total=M.f(taxable + cg + sg + ig)))
             sub += taxable; cg_t += cg; ig_t += ig; cartons += math.ceil(l["qty_packets"] / l["packets_per_carton"])
-        gross = r2(sub + 2 * cg_t + ig_t); total = round(gross)
+        gross = sub + 2 * cg_t + ig_t
+        total, roff = M.round_off(gross)
+        total = int(total)
         insert(con, "invoices", dict(invoice_no=ino, invoice_date=d, order_no=order_no, customer_id=c["customer_id"], place_of_supply=c["state"],
-                                     supply_type="Inter-state (IGST)" if inter else "Intra-state (CGST+SGST)", taxable_value=r2(sub), cgst=r2(cg_t),
-                                     sgst=r2(cg_t), igst=r2(ig_t), round_off=r2(total - gross), invoice_total=total,
+                                     supply_type="Inter-state (IGST)" if inter else "Intra-state (CGST+SGST)", taxable_value=M.f(sub), cgst=M.f(cg_t),
+                                     sgst=M.f(cg_t), igst=M.f(ig_t), round_off=M.f(roff), invoice_total=total,
                                      due_date=(date.fromisoformat(d) + timedelta(days=c["credit_days"] or 0)).isoformat(), generated_by=user["user_id"],
                                      amount_paid=0, balance_due=total, payment_status="Unpaid"))
         for r in rows:
@@ -634,7 +861,7 @@ def invoice_and_dispatch(con, user, order_no, vehicle_no, driver_name):
                                        eway_bill_no="REQUIRED - generate on GST portal" if (total > 50000 or inter) else "", delivery_status="In Transit"))
         con.execute("UPDATE sales_orders SET status='Dispatched', invoice_no=? WHERE order_no=?", (ino, order_no))
         audit(con, user, "INVOICED_AND_DISPATCHED", "Billing", ino, total,
-              f"{order_no} → {c['customer_name']}: taxable ₹ {sub:,.2f}, GST ₹ {2 * cg_t + ig_t:,.2f}, {cartons} cartons on {vehicle[:20]}",
+              f"{order_no} → {c['customer_name']}: taxable ₹ {sub:,.2f}, GST ₹ {2 * cg_t + ig_t:,.2f}, {cartons} carton(s) on {vehicle[:20]}",
               dict(order_status="Pending Dispatch"), dict(order_status="Dispatched", dispatch_no=dno))
     return ino
 
@@ -647,6 +874,52 @@ def mark_delivered(con, user, invoice_no):
         con.execute("UPDATE dispatches SET delivery_status='Delivered' WHERE dispatch_no=?", (d["dispatch_no"],))
         audit(con, user, "DELIVERED", "Billing", invoice_no, None, f"Delivery {d['dispatch_no']} confirmed",
               dict(delivery_status=d["delivery_status"]), dict(delivery_status="Delivered"))
+
+
+def tax_preview(con, order_no):
+    """What the GST invoice would be if raised now: place of supply decides CGST+SGST (Tamil Nadu) or IGST."""
+    o = con.execute("SELECT c.state, c.customer_type FROM sales_orders o JOIN customers c USING(customer_id) WHERE order_no=?", (order_no,)).fetchone()
+    if not o:
+        return None
+    inter = o["state"] != COMPANY_STATE
+    disc = setting(con, "distributor_discount_pct") if o["customer_type"] == "Distributor" else 0.0
+    sub = cg = ig = Decimal(0)
+    for l in order_lines(con, order_no):
+        t = M.line_taxable(l["qty_packets"], l["rate"], disc); a, b, c = M.gst_split(t, l["gst_rate"], inter)
+        sub += t; cg += a; ig += c
+    total, roff = M.round_off(sub + 2 * cg + ig)
+    return dict(place_of_supply=o["state"], inter=inter, discount_pct=disc, taxable=M.f(sub), cgst=M.f(cg), sgst=M.f(cg), igst=M.f(ig),
+                total=int(total), kind="IGST (inter-state)" if inter else "CGST + SGST (intra-state)")
+
+
+def cancel_invoice(con, user, invoice_no, reason, goods_returned):
+    """A posted invoice is never deleted: it is cancelled by a credit note for the full value (GST reversed).
+    If the goods came back, finished-goods stock is received back against the credit note number."""
+    reason = (reason or "").strip()
+    if len(reason) < 3:
+        raise BusinessError("Give the reason for the credit note.")
+    with tx(con):
+        inv = con.execute("SELECT * FROM invoices WHERE invoice_no=?", (invoice_no,)).fetchone()
+        if not inv:
+            raise BusinessError("Invoice not found.")
+        if con.execute("SELECT 1 FROM credit_notes WHERE invoice_no=?", (invoice_no,)).fetchone():
+            raise BusinessError("This invoice already has a credit note.")
+        if inv["amount_paid"]:
+            raise BusinessError("Payments are recorded against this invoice - settle or refund them before issuing a credit note.")
+        d = today(); cn = next_no(con, "CN", d)
+        if goods_returned:
+            for it in con.execute("SELECT product_id, qty_packets FROM invoice_items WHERE invoice_no=?", (invoice_no,)).fetchall():
+                _post_fg(con, d, it["product_id"], "CREDIT NOTE RETURN", cn, it["qty_packets"], 0)
+            con.execute("UPDATE dispatches SET delivery_status='Returned' WHERE invoice_no=?", (invoice_no,))
+        con.execute("INSERT INTO credit_notes (cn_no, cn_date, invoice_no, customer_id, reason, taxable_value, cgst, sgst, igst, total, goods_returned, "
+                    "created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (cn, d, invoice_no, inv["customer_id"], reason[:200], inv["taxable_value"], inv["cgst"], inv["sgst"], inv["igst"], inv["invoice_total"],
+                     1 if goods_returned else 0, user["user_id"], now_str()))
+        con.execute("UPDATE invoices SET balance_due=0, payment_status='Cancelled (credit note)' WHERE invoice_no=?", (invoice_no,))
+        con.execute("UPDATE sales_orders SET status='Cancelled', remarks=? WHERE order_no=?", (f"Invoice cancelled by credit note {cn}", inv["order_no"]))
+        audit(con, user, "CREDIT_NOTE_ISSUED", "Billing", invoice_no, -inv["invoice_total"], f"{cn}: {reason[:200]}" + (" - goods returned to stock" if goods_returned else ""),
+              dict(balance_due=inv["balance_due"], payment_status=inv["payment_status"]), dict(credit_note=cn, balance_due=0))
+    return cn
 
 
 # =========================================================================== 9. payments

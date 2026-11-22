@@ -17,8 +17,9 @@
 {% set can_issue = has_perm('production.issue') %}
 {% if can_issue %}<form method="post" data-confirm="Issue these materials? Raw material stock will be reduced.">{{ csrf() }}<input type="hidden" name="action" value="issue">{% endif %}
 <div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Material</th><th class="num">BOM standard</th><th>UOM</th><th class="num">In stock</th><th style="width:150px">Actual issued</th><th class="num">Variance</th><th>Stock</th></tr></thead><tbody>
-{% for r in req %}<tr data-std="{{ r.per_batch }}"><td>{{ r.rm_name }}</td><td class="num">{{ r.per_batch }}</td><td>{{ r.uom }}</td><td class="num">{{ r.in_stock|inr(2) }}</td>
-<td><input class="form-control form-control-sm" type="number" step="{{ '1' if r.uom == 'pcs' else '0.001' }}" min="0" name="qty_{{ r.rm_id }}" value="{{ r.per_batch|int if r.uom == 'pcs' else r.per_batch }}" {% if not can_issue %}disabled{% endif %} aria-label="Issued {{ r.rm_name }}"></td>
+{% for r in req %}{% set pack = cats[r.rm_id] == packaging %}<tr data-std="{{ r.per_batch }}"><td>{{ r.rm_name }}{% if pack %}<div class="muted" style="font-size:11.5px">packaging - leave blank to issue from the actual packing</div>{% endif %}</td><td class="num">{{ r.per_batch }}</td><td>{{ r.uom }}</td><td class="num">{{ r.in_stock|inr(2) }}</td>
+<td><div class="input-group input-group-sm"><input class="form-control form-control-sm" type="number" step="{{ '1' if r.uom == 'pcs' else '0.001' }}" min="0" name="qty_{{ r.rm_id }}" value="{{ '' if pack else r.per_batch }}" placeholder="{{ 'at output' if pack else '' }}" {% if not can_issue %}disabled{% endif %} aria-label="Issued {{ r.rm_name }}">
+{% if entry_units[r.uom]|length > 1 %}<select class="form-select form-select-sm unit-sel" name="unit_{{ r.rm_id }}" aria-label="Unit for {{ r.rm_name }}" {% if not can_issue %}disabled{% endif %}>{% for u in entry_units[r.uom] %}<option>{{ u }}</option>{% endfor %}</select>{% endif %}</div></td>
 <td class="num var"></td><td>{% if r.shortfall %}{{ status('Short') }}{% else %}{{ status('Available') }}{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
 <div class="pb d-flex gap-3 align-items-center flex-wrap">{% if can_issue %}<button class="btn btn-accent"><i class="bi bi-box-arrow-right"></i> Issue materials</button>
@@ -32,20 +33,38 @@
 <div class="col-md-4"><label class="form-label" for="actual_output">Good packets produced</label><input class="form-control" id="actual_output" type="number" name="actual_output" min="1" max="{{ b.expected_output_packets }}" value="{{ b.expected_output_packets }}" data-expected="{{ b.expected_output_packets }}" required>
 <div class="muted mt-1" style="font-size:12px" id="waste-preview"></div></div>
 <div class="col-md-8"><label class="form-label" for="wr">Wastage reason (needed if below {{ b.expected_output_packets }})</label><input class="form-control" id="wr" name="wastage_reason" list="reasons" maxlength="80"><datalist id="reasons">{% for r in reasons %}<option>{{ r }}</option>{% endfor %}</datalist></div>
+<div class="col-md-4"><label class="form-label" for="dmg">Damaged pouches / labels</label><input class="form-control" id="dmg" type="number" name="damaged_packaging" min="0" value="0"><div class="muted mt-1" style="font-size:12px">torn or mis-sealed while packing - consumed, not in a good packet</div></div>
+<div class="col-md-4"><label class="form-label" for="ctn">Cartons used</label><input class="form-control" id="ctn" type="number" name="cartons_used" min="0" placeholder="full cartons"><div class="muted mt-1" style="font-size:12px">{{ ppc }} packets per carton; blank = full cartons only</div></div>
 <div class="col-12"><button class="btn btn-accent"><i class="bi bi-check2-circle"></i> Complete batch</button></div></form>
 {% else %}<span class="muted">Waiting for the production manager to record output.</span>{% endif %}</div></div>
 {% endif %}
 {% if s == 'Completed' %}
+{% if var and var.flags %}<div class="alert alert-warning py-2 reveal" role="alert"><i class="bi bi-exclamation-triangle"></i> <b>Variance beyond {{ var.tolerance|round(1) }}% tolerance:</b> {{ var.flags|join(', ') }}</div>{% endif %}
 <div class="row g-3 mb-3">
-  <div class="col-sm-6 col-xl-3"><div class="kpi reveal d1"><div class="ic"><i class="bi bi-box"></i></div><div class="lbl">Good packets</div><div class="val">{{ b.actual_output_packets }}</div><div class="sub">of {{ b.expected_output_packets }} planned</div></div></div>
-  <div class="col-sm-6 col-xl-3"><div class="kpi {{ 'bad' if b.yield_pct < 90 else 'good' }} reveal d2"><div class="ic"><i class="bi bi-speedometer"></i></div><div class="lbl">Yield</div><div class="val">{{ b.yield_pct }}%</div><div class="sub">{{ b.wastage_reason }}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi reveal d1"><div class="ic"><i class="bi bi-box"></i></div><div class="lbl">Good packets</div><div class="val">{{ b.actual_output_packets }}</div><div class="sub">of {{ b.expected_output_packets }} planned{% if var.extras and var.extras.cartons_used is not none %} · {{ var.extras.cartons_used }} cartons + {{ var.extras.loose_packets }} loose{% endif %}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi {{ 'bad' if var.yield_.flag else 'good' }} reveal d2"><div class="ic"><i class="bi bi-speedometer"></i></div><div class="lbl">Yield variance</div><div class="val">{{ '%+.1f'|format(var.yield_.pct) }}%</div><div class="sub">{{ b.yield_pct }}% yield{{ ' · FLAGGED' if var.yield_.flag }} · {{ b.wastage_reason }}</div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="kpi warn reveal d3"><div class="ic"><i class="bi bi-trash3"></i></div><div class="lbl">Wastage</div><div class="val">{{ b.wastage_packets }}</div><div class="sub">{{ b.wastage_kg }} kg of product</div></div></div>
   <div class="col-sm-6 col-xl-3"><div class="kpi reveal d4"><div class="ic"><i class="bi bi-currency-rupee"></i></div><div class="lbl">Material cost</div><div class="val">₹ {{ b.material_cost|inr }}</div><div class="sub">₹ {{ b.material_cost_per_packet }} per packet</div></div></div>
 </div>{% endif %}
-{% if cons %}<div class="panel reveal d3"><div class="ph"><h2><i class="bi bi-clipboard-data"></i>Material consumption: BOM standard vs actual</h2></div><div class="pb flush table-responsive"><table class="tbl">
-<thead><tr><th>Material</th><th class="num">Standard</th><th class="num">Issued</th><th>UOM</th><th class="num">Variance</th><th class="num">Variance %</th><th class="num">Rate ₹</th><th class="num">Cost ₹</th></tr></thead><tbody>
-{% for c in cons %}<tr class="{{ 'over' if c.variance_qty > 0 }}"><td>{{ c.rm_name }}</td><td class="num">{{ c.standard_qty }}</td><td class="num">{{ c.actual_qty_issued }}</td><td>{{ c.uom }}</td>
-<td class="num {% if c.variance_qty > 0 %}text-danger{% endif %}">{{ '%+g'|format(c.variance_qty) }}</td><td class="num">{{ c.variance_pct }}</td><td class="num">{{ c.rate }}</td><td class="num">{{ c.actual_cost|inr(2) }}</td></tr>{% endfor %}
-</tbody><tfoot><tr><td colspan="7">Total material cost</td><td class="num">{{ cons|sum(attribute='actual_cost')|inr(2) }}</td></tr></tfoot></table></div></div>{% endif %}
+{% if cons %}<div class="panel mb-3 reveal d3"><div class="ph"><h2><i class="bi bi-clipboard-data"></i>Planned vs actual consumption</h2><span class="muted" style="font-size:12px">tolerance {{ var.tolerance|round(1) }}%</span></div><div class="pb flush table-responsive"><table class="tbl">
+<thead><tr><th>Material</th><th class="num">Planned (BOM)</th><th class="num">Actual</th><th>UOM</th><th class="num">Variance</th><th class="num">Variance %</th><th>Flag</th><th class="num">Rate ₹</th><th class="num">Cost ₹</th></tr></thead><tbody>
+{% for c in var.lines %}<tr class="{{ 'over' if c.flag }}"><td>{{ c.rm_name }}</td><td class="num">{{ c.standard }}</td><td class="num">{{ c.actual }}</td><td>{{ c.uom }}</td>
+<td class="num {% if c.variance > 0 %}text-danger{% endif %}">{{ '%+g'|format(c.variance) }}</td><td class="num">{{ '%+.2f'|format(c.pct) }}</td><td>{% if c.flag %}<span class="st st-red">FLAGGED</span>{% endif %}</td><td class="num">{{ c.rate }}</td><td class="num">{{ c.cost|inr(2) }}</td></tr>{% endfor %}
+{% if var.yield_ %}<tr class="{{ 'over' if var.yield_.flag }}"><td><b>Output (yield)</b></td><td class="num">{{ var.yield_.expected }}</td><td class="num">{{ var.yield_.actual }}</td><td>packets</td><td class="num">{{ var.yield_.actual - var.yield_.expected }}</td><td class="num">{{ '%+.2f'|format(var.yield_.pct) }}</td><td>{% if var.yield_.flag %}<span class="st st-red">FLAGGED</span>{% endif %}</td><td></td><td></td></tr>{% endif %}
+</tbody><tfoot><tr><td colspan="8">Total material and packaging cost</td><td class="num">{{ cons|sum(attribute='actual_cost')|inr(2) }}</td></tr></tfoot></table></div>
+{% if var.extras and var.extras.damaged_packaging %}<div class="pb muted" style="font-size:12.5px;border-top:1px solid var(--line)">{{ var.extras.damaged_packaging }} pouch(es) damaged while packing - included in pouches used. Packaging is flagged only when more is used than planned.</div>{% endif %}</div>{% endif %}
+{% if cost %}<div class="panel reveal d4"><div class="ph"><h2><i class="bi bi-calculator"></i>Run costing</h2><span class="muted" style="font-size:12px">{{ cost.method }}</span></div>
+<div class="pb flush table-responsive"><table class="tbl"><tbody>
+<tr><td>Raw materials</td><td class="num">₹ {{ cost.ingredients|inr(2) }}</td></tr><tr><td>Packaging</td><td class="num">₹ {{ cost.packaging|inr(2) }}</td></tr>
+{% for o in overheads %}<tr><td>{{ o.category }}{% if o.note %} <span class="muted">· {{ o.note }}</span>{% endif %}</td><td class="num">₹ {{ o.amount|inr(2) }}</td></tr>{% endfor %}
+<tr><td><b>Total cost of the run</b></td><td class="num"><b>₹ {{ cost.total|inr(2) }}</b></td></tr>
+{% if cost.per_packet is not none %}<tr><td><b>Cost per packet</b> ({{ cost.good }} good packets)</td><td class="num"><b>₹ {{ '%.2f'|format(cost.per_packet) }}</b></td></tr>
+<tr><td>Margin against selling price ₹ {{ cost.selling_rate }}</td><td class="num">₹ {{ '%.2f'|format(cost.margin) }} ({{ cost.margin_pct }}%)</td></tr>{% endif %}
+</tbody></table></div>
+{% if has_perm('production.overheads') %}<form method="post" class="pb d-flex flex-wrap gap-2 align-items-end" style="border-top:1px solid var(--line)">{{ csrf() }}<input type="hidden" name="action" value="overhead">
+<div><label class="form-label small mb-0" for="oc">Overhead for this run</label><select class="form-select form-select-sm" id="oc" name="category">{% for c in oh_cats %}<option>{{ c }}</option>{% endfor %}</select></div>
+<div><label class="form-label small mb-0" for="oa">Amount ₹</label><input class="form-control form-control-sm" id="oa" type="number" step="0.01" min="0.01" name="amount" required></div>
+<div><label class="form-label small mb-0" for="on">Note</label><input class="form-control form-control-sm" id="on" name="note" maxlength="80" placeholder="e.g. 3 workers × 8 h"></div>
+<button class="btn btn-sm btn-accent">Add</button></form>{% endif %}</div>{% endif %}
 </div><div class="col-xl-4">{{ trail_panel(trail) }}</div></div>
 {% endblock %}
