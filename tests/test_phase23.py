@@ -19,7 +19,8 @@ PROJECT_DB = os.path.join(PROJECT, "order_to_audit.db")
 BACKUP_DB = os.path.join(PROJECT, "backups", "order_to_audit_original.db")
 ORIGINAL_SHA256 = "ff60c141b1a654223ad84c0ecaed4eee63f37bed9c9751285c0410bd0f7b00ba"
 PASSWORD = "Demo@2026"
-NEW_TABLES = {"user_credentials", "auth_audit_log", "production_workflow", "app_audit_trail"}   # Phase 2-4 additions
+NEW_TABLES = {"user_credentials", "auth_audit_log", "production_workflow", "app_audit_trail",                     # Phase 2-4
+              "market_prices", "commodity_mapping", "rm_reference_prices", "actual_purchase_rates"}               # Phase 5 (from live_prices.py)
 USERS = {"admin": P.ADMIN, "sm.arun": P.SALESMAN, "prod.mgr": P.PRODUCTION, "stores": P.STORE, "accounts": P.ACCOUNTANT, "auditor": P.AUDITOR}
 
 
@@ -316,7 +317,8 @@ class Sessions(Base):
 # =====================================================================================
 # Phase 4: built modules have their own pages; the rest still use /m/<module>
 BUILT_URLS = {"orders": "/orders/", "customers": "/customers/", "billing": "/billing/", "production": "/production/", "bom": "/products/",
-              "inventory": "/inventory/", "purchases": "/purchases/", "suppliers": "/suppliers/", "payments": "/payments/"}
+              "inventory": "/inventory/", "purchases": "/purchases/", "suppliers": "/suppliers/", "payments": "/payments/",
+              "costing": "/costing/", "market": "/market/", "livefeed": "/live-feed/"}
 URL_MODULE = {v: k for k, v in BUILT_URLS.items()}
 
 
@@ -339,7 +341,8 @@ ROUTES = ["/dashboard", "/api/dashboard", "/account/password", "/admin/users", "
 # parameterised Phase 4 routes - exercised for every role in tests/test_phase4.py (RouteSweep)
 PHASE4_RULES = {"/customers/new", "/customers/<cid>", "/customers/<cid>/edit", "/suppliers/new", "/suppliers/<sid>/edit", "/products/<pid>",
                 "/orders/new", "/orders/<order_no>", "/purchases/new", "/purchases/<po_no>", "/production/<batch_no>",
-                "/inventory/ledger/<kind>/<item_id>", "/billing/invoice/<path:invoice_no>"}
+                "/inventory/ledger/<kind>/<item_id>", "/billing/invoice/<path:invoice_no>",
+                "/api/live-feed"}   # Phase 5 JSON status - tested in tests/test_phase5.py
 
 
 class RoleAccess(Base):
@@ -515,7 +518,7 @@ class LiveFeedCompatibility(Base):
         import live_prices
         live_prices.connect(self.db).close()
         self.login("admin")
-        self.assertEqual(self.c.get("/m/market").status_code, 200)
+        self.assertEqual(self.c.get("/market/").status_code, 200)       # Phase 5: real screen (old /m/market redirects here)
         self.assertEqual(self.c.get("/dashboard").status_code, 200)
 
 

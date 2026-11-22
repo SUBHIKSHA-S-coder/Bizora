@@ -2,7 +2,8 @@
 {%- set m = {'Pending Verification':'amber','Pending Dispatch':'blue','Dispatched':'green','Cancelled':'grey',
   'Critical':'red','Low':'amber','Enabled':'green','Disabled':'grey','Locked':'red','LOW YIELD':'red','OK':'green',
   'Planned':'blue','Materials Issued':'amber','Completed':'green','Paid':'green','Partially Paid':'amber','Unpaid':'red',
-  'Ordered':'blue','Received':'green','In Transit':'blue','Delivered':'green','Reorder':'red','Below safety':'amber','Short':'red','Available':'green'} -%}
+  'Ordered':'blue','Received':'green','In Transit':'blue','Delivered':'green','Reorder':'red','Below safety':'amber','Short':'red','Available':'green',
+  'ACTUAL_INVOICE':'green','MARKET_REFERENCE':'blue','MISSING':'grey','EXACT':'green','PROXY':'amber','NONE':'grey'} -%}
 <span class="st st-{{ m.get(s, 'grey') }}">{{ s }}</span>
 {%- endmacro %}
 

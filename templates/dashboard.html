@@ -18,6 +18,8 @@
       <input type="date" class="form-control form-control-sm" name="end" value="{{ p.end }}" aria-label="To">
       <button class="btn btn-sm btn-outline-secondary">Apply</button>
     </form>
+    {% if d.feed %}<a class="chip" id="feed-chip" href="{{ url_for('livefeed.index') }}" title="live_feed.py - simulated events">
+      <span class="live {{ 'on' if d.feed.running }}"><span class="pulse"></span></span> <span id="feed-text">{{ 'Live feed running' if d.feed.running else ('Live feed stopped' if d.feed.started else 'Live feed not started') }}</span> · simulated</a>{% endif %}
     <div class="form-check form-switch ms-2 mb-0">
       <input class="form-check-input" type="checkbox" role="switch" id="live-toggle" checked>
       <label class="form-check-label live on" for="live-toggle" id="live-label"><span class="pulse"></span><span id="live-text">Live · every {{ refresh }}s</span></label>
@@ -97,7 +99,7 @@
   <div class="col-xl-{{ 5 if d.recent_orders else 12 }}"><div class="panel h-100 reveal d7"><div class="ph"><h2><i class="bi bi-activity"></i>Activity</h2>
     <span class="muted" style="font-size:12px" id="activity-source">{{ {'event_log':'live feed events','app':'transactions made in the app','app+event_log':'app transactions + live feed'}.get(d.activity.source, 'latest recorded transactions') }}</span></div>
     <ul class="feed" id="feed">{% for e in d.activity['items'] %}<li><div class="dot {{ e.module }}"><i class="bi bi-{{ {'Sales':'cart3','Billing':'receipt','Production':'gear','Accounts':'cash-coin','Purchase':'truck','Stores':'box-seam','Customers':'people','Suppliers':'building','Products':'tag'}.get(e.module, 'dot') }}"></i></div>
-      <div><div class="t">{{ e.time }} · {{ e.module }} · <span class="mono">{{ e.ref }}</span></div><div class="x">{{ e.text }}</div></div></li>{% endfor %}</ul></div></div>
+      <div><div class="t">{{ e.time }} · {{ e.module }} · <span class="mono">{{ e.ref }}</span>{% if e.simulated %} <span class="st st-amber">simulated</span>{% endif %}</div><div class="x">{{ e.text }}</div></div></li>{% endfor %}</ul></div></div>
   {% endif %}
 </div>
 

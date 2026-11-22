@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, status, csrf with context %}
+{% block title %}Costing{% endblock %}
+{% block crumbs %}Finance · <b>Costing</b>{% endblock %}
+{% block content %}
+{% set t = sheet.totals %}
+{% call head("Costing · " ~ month, "Actual material cost of completed batches + manufacturing overhead shared by kg produced") %}
+  <form class="d-flex gap-2 align-items-center"><label class="muted" for="mo" style="font-size:13px">Month</label>
+    <select class="form-select form-select-sm" id="mo" name="month">{% for m in months %}<option {% if m == month %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+    <input type="hidden" name="product" value="{{ product }}"><button class="btn btn-sm btn-outline-secondary">Show</button></form>
+{% endcall %}
+{% for w in sheet.warnings %}<div class="note mb-3 reveal"><i class="bi bi-exclamation-triangle"></i> {{ w }}</div>{% endfor %}
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-3"><div class="kpi reveal d1"><div class="ic"><i class="bi bi-box"></i></div><div class="lbl">Packets produced</div><div class="val">{{ t.packets|inr }}</div><div class="sub">{{ t.kg|inr }} kg of product</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi reveal d2"><div class="ic"><i class="bi bi-basket"></i></div><div class="lbl">Material cost</div><div class="val">₹ {{ t.material|inr }}</div><div class="sub">wastage cost ₹ {{ t.wastage_cost|inr }}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi {{ 'warn' if not t.overhead }} reveal d3"><div class="ic"><i class="bi bi-lightning-charge"></i></div><div class="lbl">Manufacturing overhead</div><div class="val">₹ {{ t.overhead|inr }}</div><div class="sub">₹ {{ t.overhead_per_kg }} per kg · selling &amp; admin ₹ {{ t.other_expenses|inr }}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi {{ 'bad' if t.loss_makers else 'good' }} reveal d4"><div class="ic"><i class="bi bi-graph-down-arrow"></i></div><div class="lbl">Loss-making products</div><div class="val">{{ t.loss_makers|length }}</div><div class="sub">{{ t.loss_makers|join(', ') or 'all products cover their cost' }}</div></div></div>
+</div>
+<div class="panel mb-3 reveal d3"><div class="ph"><h2><i class="bi bi-calculator"></i>Cost sheet · cost per packet</h2><span class="muted" style="font-size:12px">₹ per packet unless stated · margins at the list selling rate</span></div>
+<div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Product</th><th class="num">Batches</th><th class="num">Packets</th><th class="num">Yield</th>
+<th class="num">Material</th><th class="num">Standard</th><th class="num">Variance</th><th class="num">Overhead</th><th class="num">Total cost</th>
+<th class="num">List rate</th><th class="num">Margin</th><th class="num">Margin %</th><th class="num">Sold (pkts)</th><th class="num">Realised rate</th><th class="num">Gross margin on sales ₹</th></tr></thead><tbody>
+{% for r in sheet.rows %}<tr><td><a href="?month={{ month }}&product={{ r.product_id }}">{{ r.product_name }}</a></td><td class="num">{{ r.batches }}</td><td class="num">{{ r.packets|inr }}</td><td class="num">{{ r.yield_pct }}%</td>
+<td class="num">{{ '%.2f'|format(r.material_per_packet) }}</td><td class="num muted">{{ '%.2f'|format(r.standard_material_per_packet or 0) }}</td>
+<td class="num {{ 'text-danger' if r.material_variance > 0 else 'text-success' if r.material_variance < 0 }}">{{ '%+.2f'|format(r.material_variance) }}</td>
+<td class="num">{{ '%.2f'|format(r.overhead_per_packet) }}</td><td class="num fw-bold">{{ '%.2f'|format(r.cost_per_packet) }}</td><td class="num">{{ '%.2f'|format(r.selling_rate) }}</td>
+<td class="num {{ 'text-danger fw-bold' if r.margin_per_packet < 0 }}">{{ '%.2f'|format(r.margin_per_packet) }}</td>
+<td class="num"><span class="st st-{{ 'red' if r.margin_pct < 0 else ('amber' if r.margin_pct < 15 else 'green') }}">{{ r.margin_pct }}%</span></td>
+<td class="num">{{ r.packets_sold|inr }}</td><td class="num">{{ '%.2f'|format(r.realised_rate) if r.realised_rate else '-' }}</td>
+<td class="num {{ 'text-danger' if r.gross_margin_on_sales and r.gross_margin_on_sales < 0 }}">{{ r.gross_margin_on_sales|inr if r.gross_margin_on_sales is not none else '-' }}</td></tr>
+{% else %}<tr><td colspan="15" class="text-center muted py-4">No completed batches in {{ month }}.</td></tr>{% endfor %}
+</tbody>{% if sheet.rows %}<tfoot><tr><td>Total</td><td></td><td class="num">{{ t.packets|inr }}</td><td></td><td colspan="4" class="num">material ₹ {{ t.material|inr }} + overhead ₹ {{ t.overhead|inr }}</td>
+<td class="num">₹ {{ t.production_cost|inr }}</td><td colspan="6"></td></tr></tfoot>{% endif %}</table></div>
+<div class="pb muted" style="font-size:12px;border-top:1px solid var(--line)"><b>Standard</b> = BOM quantity per packet × current weighted-average material rate. <b>Variance</b> = actual material per packet − standard (positive = more material or higher prices than the recipe). <b>Realised rate</b> = invoiced taxable value ÷ packets sold this month (after distributor discounts).</div></div>
+<div class="row g-3">
+  <div class="col-xl-7"><div class="panel h-100 reveal d4"><div class="ph"><h2><i class="bi bi-graph-up"></i>Cost per packet over time</h2>
+    <form class="d-flex gap-2"><input type="hidden" name="month" value="{{ month }}"><select class="form-select form-select-sm" name="product" aria-label="Product">{% for p in products %}<option value="{{ p.product_id }}" {% if p.product_id == product %}selected{% endif %}>{{ p.product_name }}</option>{% endfor %}</select><button class="btn btn-sm btn-outline-secondary">Show</button></form></div>
+    <div class="pb"><div style="height:260px"><canvas id="chart-trend" aria-label="Cost per packet by month"></canvas></div>
+    <table class="tbl mt-2"><thead><tr><th>Month</th><th class="num">Material</th><th class="num">Overhead</th><th class="num">Total ₹/pkt</th><th></th></tr></thead><tbody>
+    {% for x in trend %}<tr><td>{{ x.month }}</td><td class="num">{{ '%.2f'|format(x.material) }}</td><td class="num">{{ '%.2f'|format(x.overhead) }}</td><td class="num fw-semibold">{{ '%.2f'|format(x.total) }}</td><td>{% if not x.has_overhead %}<span class="st st-amber">no overhead recorded</span>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div></div></div>
+  <div class="col-xl-5"><div class="panel h-100 reveal d5"><div class="ph"><h2><i class="bi bi-receipt"></i>Expenses · {{ month }}</h2></div>
+    <div class="pb flush"><table class="tbl"><thead><tr><th>Category</th><th>Type</th><th class="num">Amount ₹</th></tr></thead><tbody>
+    {% for e in exp_rows %}<tr><td>{{ e.category }}{% if e.entries > 1 %} <span class="muted">({{ e.entries }})</span>{% endif %}</td><td class="muted" style="font-size:12px">{{ e.cost_type }}</td><td class="num">{{ e.amount|inr(2) }}</td></tr>
+    {% else %}<tr><td colspan="3" class="text-center muted py-3">No expenses recorded for {{ month }}.</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><td colspan="2">Manufacturing overhead (allocated) · selling &amp; admin ₹ {{ other|inr }} (not in product cost)</td><td class="num">{{ mfg|inr(2) }}</td></tr></tfoot></table></div>
+    {% if has_perm('costing.edit') %}<form method="post" action="{{ url_for('costing.add_expense') }}" class="pb row g-2" style="border-top:1px solid var(--line)" data-confirm="Record this expense?">{{ csrf() }}
+      <div class="col-12"><b style="font-size:13px">Record an expense</b></div>
+      <div class="col-md-6"><select class="form-select form-select-sm" name="category" aria-label="Category">{% for c, ty in categories.items() %}<option value="{{ c }}">{{ c }} ({{ 'overhead' if ty == 'Manufacturing overhead' else 'selling/admin' }})</option>{% endfor %}</select></div>
+      <div class="col-md-3"><input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="amount" placeholder="Amount ₹" required aria-label="Amount"></div>
+      <div class="col-md-3"><select class="form-select form-select-sm" name="gst_rate" aria-label="GST">{% for gst in [0,5,12,18,28] %}<option value="{{ gst }}">GST {{ gst }}%</option>{% endfor %}</select></div>
+      <div class="col-md-5"><input class="form-control form-control-sm" name="paid_to" placeholder="Paid to" required maxlength="60" aria-label="Paid to"></div>
+      <div class="col-md-4"><input class="form-control form-control-sm" type="date" name="expense_date" value="{{ today }}" max="{{ today }}" required aria-label="Date"></div>
+      <div class="col-md-3"><select class="form-select form-select-sm" name="payment_mode" aria-label="Mode">{% for m in ['Bank','UPI','Cheque','Cash'] %}<option>{{ m }}</option>{% endfor %}</select></div>
+      <div class="col-12"><button class="btn btn-sm btn-accent">Add expense</button></div></form>{% endif %}
+    {% if entries %}<div class="pb flush table-responsive" style="border-top:1px solid var(--line)"><table class="tbl"><tbody>{% for e in entries[:8] %}<tr><td class="mono">{{ e.expense_id }}</td><td class="nw">{{ e.expense_date|d }}</td><td>{{ e.category }}</td><td class="muted">{{ e.paid_to }}</td><td class="num">{{ e.amount|inr(2) }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  </div></div>
+</div>
+<script type="application/json" id="trend-data">{{ trend|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script><script src="{{ url_for('static', filename='js/charts5.js') }}"></script>{% endblock %}

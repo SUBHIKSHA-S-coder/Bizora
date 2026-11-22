@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, status, csrf with context %}
+{% block title %}Market Prices{% endblock %}
+{% block crumbs %}Finance · <b>Market Prices</b>{% endblock %}
+{% block content %}
+{% call head("Market prices · real data", "AGMARKNET wholesale mandi prices (data.gov.in). Reference rates only - not the price the factory paid.") %}
+  <span class="st st-green">REAL DATA</span>
+{% endcall %}
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-3"><div class="kpi reveal d1"><div class="ic"><i class="bi bi-database"></i></div><div class="lbl">Real price records</div><div class="val">{{ s.records|inr }}</div><div class="sub">{% if s.records %}{{ s.commodities }} commodities · {{ s.markets }} markets · {{ s.first_date|d }} to {{ s.last_date|d }}{% else %}none fetched yet{% endif %}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi good reveal d2"><div class="ic"><i class="bi bi-file-earmark-check"></i></div><div class="lbl">Priced from genuine invoices</div><div class="val">{{ s.actual }} / {{ s.total }}</div><div class="sub">highest priority</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi reveal d3"><div class="ic"><i class="bi bi-graph-up-arrow"></i></div><div class="lbl">Priced from Agmarknet</div><div class="val">{{ s.market }} / {{ s.total }}</div><div class="sub">last fetch {{ s.last_fetch or 'never' }}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi {{ 'warn' if s.missing }} reveal d4"><div class="ic"><i class="bi bi-question-circle"></i></div><div class="lbl">Missing - not estimated</div><div class="val">{{ s.missing }} / {{ s.total }}</div><div class="sub">no valid real source</div></div></div>
+</div>
+{% if has_perm('market.edit') %}
+<div class="panel mb-3 reveal d2"><div class="ph"><h2><i class="bi bi-cloud-download"></i>Get real prices</h2><span class="muted" style="font-size:12px">{{ source }}</span></div><div class="pb"><div class="row g-3">
+  <div class="col-lg-4"><form method="post" action="{{ url_for('market.fetch') }}">{{ csrf() }}
+    <b style="font-size:13px">1. Fetch from the data.gov.in API</b>
+    <p class="muted mb-2" style="font-size:12.5px">{% if s.api_key_set %}API key found on this computer.{% else %}<span class="text-danger">API key not set.</span> In the terminal: <code>set DATA_GOV_IN_API_KEY=your-key</code> then <code>python app.py</code>.{% endif %}</p>
+    <div class="d-flex gap-3 mb-2" style="font-size:12.5px"><label><input type="checkbox" name="national" value="1"> all-India fallback</label><label><input type="checkbox" name="proxy" value="1"> allow PROXY matches</label></div>
+    <button class="btn btn-sm btn-accent" {% if not s.api_key_set %}disabled{% endif %}><i class="bi bi-cloud-download"></i> Fetch today's prices</button></form></div>
+  <div class="col-lg-4"><form method="post" action="{{ url_for('market.upload') }}" enctype="multipart/form-data">{{ csrf() }}
+    <b style="font-size:13px">2. Or upload an Agmarknet CSV</b>
+    <p class="muted mb-2" style="font-size:12.5px">Download from agmarknet.gov.in (price report) or data.gov.in, then upload it here. Column names are recognised automatically.</p>
+    <div class="d-flex gap-2"><input class="form-control form-control-sm" type="file" name="file" accept=".csv" required aria-label="CSV file"><button class="btn btn-sm btn-outline-primary">Upload</button></div></form></div>
+  <div class="col-lg-4"><form method="post" action="{{ url_for('market.recompute') }}">{{ csrf() }}
+    <b style="font-size:13px">3. Recompute reference rates</b>
+    <p class="muted mb-2" style="font-size:12.5px">Median of market modal prices on the latest date for each ingredient (Tamil Nadu first). PROXY matches are used only if allowed.</p>
+    <div class="d-flex gap-3 mb-2" style="font-size:12.5px"><label><input type="checkbox" name="national" value="1"> all-India fallback</label><label><input type="checkbox" name="proxy" value="1"> allow PROXY</label></div>
+    <button class="btn btn-sm btn-outline-secondary">Recompute</button></form></div>
+</div></div></div>{% endif %}
+<div class="panel mb-3 reveal d3"><div class="ph"><h2><i class="bi bi-list-ol"></i>Cost basis per raw material</h2><span class="muted" style="font-size:12px">ACTUAL_INVOICE → MARKET_REFERENCE → MISSING · reference older than {{ fresh_days }} days is flagged</span></div>
+<div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Material</th><th>Basis</th><th class="num">Rate ₹</th><th>Price date</th><th>Source</th><th>Match</th><th class="num">Ledger avg ₹ <span class="muted" title="includes the simulated dataset">*</span></th><th class="num">Ledger vs real</th></tr></thead><tbody>
+{% for b in basis %}<tr><td>{{ b.rm_name }} <span class="muted">/{{ b.uom }}</span></td><td>{{ status(b.cost_basis) }}</td>
+<td class="num fw-semibold">{{ '%.2f'|format(b.rate_per_uom) if b.rate_per_uom is not none else '-' }}</td>
+<td class="nw">{% if b.price_date %}{{ b.price_date|d }} <span class="{{ 'text-danger' if b.stale else 'muted' }}" style="font-size:11.5px">({{ b.age_days }} d{{ ' - stale' if b.stale }})</span>{% else %}-{% endif %}</td>
+<td style="font-size:12px;max-width:320px">{{ b.price_source or (b.reference_remarks or 'Not computed yet')[:110] }}</td><td>{{ status(b.match_type) if b.match_type and b.cost_basis != 'MISSING' else '' }}</td>
+<td class="num muted">{{ '%.2f'|format(b.ledger_rate) if b.ledger_rate is not none else '-' }}</td>
+<td class="num">{% if b.diff_pct is not none %}<span class="{{ 'text-danger' if b.diff_pct > 10 else ('text-success' if b.diff_pct < -10 else '') }}">{{ '%+.1f'|format(b.diff_pct) }}%</span>{% else %}<span class="muted">-</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div><div class="pb muted" style="font-size:12px;border-top:1px solid var(--line)">* Ledger average = weighted-average cost from the stock ledger. It includes the synthetic Aug-Oct dataset, so it is shown only for comparison and is never used as a "real" price.</div></div>
+<div class="row g-3 mb-3">
+  <div class="col-xl-6"><div class="panel h-100 reveal d4"><div class="ph"><h2><i class="bi bi-calculator"></i>Material cost per packet from real prices</h2></div><div class="pb flush table-responsive"><table class="tbl">
+  <thead><tr><th>Product</th><th class="num">Real-priced ₹/pkt</th><th style="width:150px">Coverage of material value</th><th>Missing (not estimated)</th></tr></thead><tbody>
+  {% for r in ref %}<tr><td>{{ r.product_name }}</td><td class="num">{{ '%.2f'|format(r.real_priced_cost_per_packet or 0) }}</td>
+  <td><div class="bar"><span style="width:{{ r.coverage_pct_of_material_value or 0 }}%"></span></div><span class="muted" style="font-size:11.5px">{{ r.coverage_pct_of_material_value or 0 }}% · {{ r.priced_items }}/{{ r.bom_items }} items</span></td>
+  <td style="font-size:11.5px;min-width:200px;white-space:normal" class="muted">{{ r.missing_ingredients or 'none' }}</td></tr>{% endfor %}</tbody></table>
+  <div class="p-3 muted" style="font-size:12px">This is only the part of the recipe that has a real price. Missing ingredients are left out, never filled in.</div></div></div></div>
+  <div class="col-xl-6"><div class="panel h-100 reveal d5"><div class="ph"><h2><i class="bi bi-graph-up"></i>Reference price history</h2>
+    <form class="d-flex gap-2"><select class="form-select form-select-sm" name="rm" aria-label="Material">{% for m in rms %}<option value="{{ m.rm_id }}" {% if m.rm_id == rm %}selected{% endif %}>{{ m.rm_name }}</option>{% endfor %}</select><button class="btn btn-sm btn-outline-secondary">Show</button></form></div>
+    <div class="pb">{% if hist %}<div style="height:250px"><canvas id="chart-hist" aria-label="Reference price history"></canvas></div><div class="muted mt-1" style="font-size:12px">{{ hist|length }} dated reference prices · history builds up each day prices are fetched.</div>
+    {% else %}<div class="text-center muted py-5">No real reference prices for this material yet.</div>{% endif %}</div></div></div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-xl-7"><div class="panel h-100 reveal d5"><div class="ph"><h2><i class="bi bi-file-earmark-check"></i>Genuine supplier invoice rates</h2><span class="muted" style="font-size:12px">take priority over market prices</span></div>
+  <div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Date</th><th>Material</th><th>Supplier · invoice</th><th class="num">Rate ₹</th><th>Document</th></tr></thead><tbody>
+  {% for a in invoices %}<tr><td class="nw">{{ a.invoice_date|d }}</td><td>{{ a.rm_name }}</td><td>{{ a.supplier_name }} · <span class="mono">{{ a.supplier_invoice_no }}</span></td><td class="num">{{ '%.2f'|format(a.rate_per_uom) }}/{{ a.uom }}</td><td class="mono" style="font-size:11.5px">{{ a.document_ref }}</td></tr>
+  {% else %}<tr><td colspan="5" class="text-center muted py-3">None recorded. Only enter rates from real supplier invoices you hold.</td></tr>{% endfor %}</tbody></table></div>
+  {% if has_perm('market.edit') %}<form method="post" action="{{ url_for('market.invoice_rate') }}" class="pb row g-2" style="border-top:1px solid var(--line)" data-confirm="Record this as a GENUINE supplier invoice rate?">{{ csrf() }}
+    <div class="col-md-4"><select class="form-select form-select-sm" name="rm_id" aria-label="Material">{% for m in rms %}<option value="{{ m.rm_id }}" {% if m.rm_id == rm %}selected{% endif %}>{{ m.rm_name }} ({{ m.uom }})</option>{% endfor %}</select></div>
+    <div class="col-md-4"><input class="form-control form-control-sm" name="supplier_name" placeholder="Supplier name" required maxlength="80" aria-label="Supplier"></div>
+    <div class="col-md-4"><input class="form-control form-control-sm" name="supplier_invoice_no" placeholder="Supplier invoice no." required maxlength="40" aria-label="Invoice number"></div>
+    <div class="col-md-3"><input class="form-control form-control-sm" type="date" name="invoice_date" max="{{ today }}" required aria-label="Invoice date"></div>
+    <div class="col-md-3"><input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="rate_per_uom" placeholder="Rate ₹ per unit" required aria-label="Rate"></div>
+    <div class="col-md-2"><input class="form-control form-control-sm" type="number" step="0.001" min="0" name="qty" placeholder="Qty" aria-label="Quantity"></div>
+    <div class="col-md-2"><input class="form-control form-control-sm" type="number" min="0" name="gst_rate" placeholder="GST %" aria-label="GST"></div>
+    <div class="col-md-2"><button class="btn btn-sm btn-accent w-100">Record</button></div>
+    <div class="col-12"><input class="form-control form-control-sm" name="document_ref" placeholder="Document reference - scan file name or file number (required)" required minlength="3" maxlength="120" aria-label="Document reference"></div></form>{% endif %}
+  </div></div>
+  <div class="col-xl-5"><div class="panel h-100 reveal d6"><div class="ph"><h2><i class="bi bi-diagram-2"></i>Ingredient ↔ Agmarknet commodity</h2></div><div class="pb flush table-responsive" style="max-height:520px"><table class="tbl">
+  <thead><tr><th>Material</th><th>Commodity</th><th>Match</th></tr></thead><tbody>
+  {% for m in mapping %}<tr><td>{{ m.rm_name }}<div class="muted" style="font-size:11px">{{ m.note }}</div></td>
+  <td style="font-size:12px">{% if has_perm('market.mapping') %}<form method="post" action="{{ url_for('market.mapping', rm_id=m.rm_id) }}" class="d-flex flex-column gap-1">{{ csrf() }}
+    <input class="form-control form-control-sm" name="source_commodities" value="{{ m.source_commodities or '' }}" placeholder="Name|Other name" aria-label="Commodity names">
+    <div class="d-flex gap-1"><input class="form-control form-control-sm" name="variety_contains" value="{{ m.variety_contains or '' }}" placeholder="Variety" aria-label="Variety">
+    <select class="form-select form-select-sm" name="match_type" aria-label="Match">{% for t in ['EXACT','PROXY','NONE'] %}<option {% if t == m.match_type %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    <input type="hidden" name="note" value="{{ m.note or '' }}"><button class="btn btn-sm btn-outline-secondary">Save</button></div></form>
+  {% else %}{{ (m.source_commodities or '-').replace('|', ' / ') }}{% endif %}</td><td>{{ status(m.match_type) }}</td></tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+<div class="panel reveal d6"><div class="ph toolbar"><h2><i class="bi bi-table"></i>Stored price records</h2>
+<form class="d-flex gap-2"><select class="form-select form-select-sm" name="commodity" aria-label="Commodity"><option value="">All commodities</option>{% for c in commodities %}<option {% if c == commodity %}selected{% endif %}>{{ c }}</option>{% endfor %}</select><input type="hidden" name="rm" value="{{ rm }}"><button class="btn btn-sm btn-outline-secondary">Filter</button></form></div>
+<div class="pb flush table-responsive" style="max-height:420px"><table class="tbl"><thead><tr><th>Arrival date</th><th>Market</th><th>District</th><th>Commodity</th><th>Variety</th><th class="num">Min ₹/qtl</th><th class="num">Max ₹/qtl</th><th class="num">Modal ₹/qtl</th><th>Fetched</th></tr></thead><tbody>
+{% for r in records %}<tr><td class="nw">{{ r.arrival_date|d }}</td><td>{{ r.market }}</td><td>{{ r.district }}</td><td>{{ r.commodity }}</td><td>{{ r.variety }}</td><td class="num">{{ r.min_price|inr }}</td><td class="num">{{ r.max_price|inr }}</td><td class="num fw-semibold">{{ r.modal_price|inr }}</td><td class="mono muted" style="font-size:11px">{{ r.fetched_at }}</td></tr>
+{% else %}<tr><td colspan="9" class="text-center muted py-4">No real prices stored yet. Fetch with your API key or upload an Agmarknet CSV.</td></tr>{% endfor %}</tbody></table></div></div>
+<script type="application/json" id="hist-data">{{ hist|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script><script src="{{ url_for('static', filename='js/charts5.js') }}"></script>{% endblock %}

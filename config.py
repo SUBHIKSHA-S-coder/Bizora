@@ -43,3 +43,4 @@ class Config:
     DEMO_PASSWORD = os.environ.get("OTA_DEMO_PASSWORD", "Demo@2026")
 
     DASHBOARD_REFRESH_SECONDS = 10
+    MAX_CONTENT_LENGTH = 5 * 1024 * 1024        # CSV uploads (Agmarknet prices, invoice rates) up to 5 MB

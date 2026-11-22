@@ -672,3 +672,35 @@ def pay_supplier(con, user, po_no, mode, reference):
         audit(con, user, "SUPPLIER_PAID", "Accounts", sp, po["total_amount"], f"{po['supplier_name']} for {po_no} by {mode} {(reference or '').strip()[:40]}",
               dict(payment_status="Unpaid"), dict(payment_status="Paid"))
     return sp
+
+
+# =========================================================================== Phase 5: expenses (overheads for costing)
+def add_expense(con, user, form):
+    from .costing import EXPENSE_CATEGORIES
+    category = form.get("category")
+    if category not in EXPENSE_CATEGORIES:
+        raise BusinessError("Choose an expense category.")
+    amount = _num(form.get("amount"), "Amount")
+    gst = _num(form.get("gst_rate") or 0, "GST rate", allow_zero=True)
+    if gst not in (0, 5, 12, 18, 28):
+        raise BusinessError("GST rate must be 0, 5, 12, 18 or 28%.")
+    try:
+        d = date.fromisoformat(form.get("expense_date") or "")
+    except ValueError:
+        raise BusinessError("Enter the expense date.")
+    if d > date.today():
+        raise BusinessError("Expense date cannot be in the future.")
+    mode = form.get("payment_mode") or "Bank"
+    if mode not in ("Bank", "Cash", "UPI", "Cheque"):
+        raise BusinessError("Choose how it was paid.")
+    paid_to = (form.get("paid_to") or "").strip()
+    if not paid_to:
+        raise BusinessError("Enter who was paid.")
+    with tx(con):
+        n = max([int(r[0].split("-")[-1]) for r in con.execute("SELECT expense_id FROM expenses") if r[0].split("-")[-1].isdigit()] or [0]) + 1
+        eid = f"EXP-{n:03d}"
+        row = dict(expense_id=eid, expense_date=d.isoformat(), month=d.isoformat()[:7], category=category, cost_type=EXPENSE_CATEGORIES[category],
+                   paid_to=paid_to[:60], amount=r2(amount), gst_rate=gst, gst_amount=r2(amount * gst / 100), payment_mode=mode)
+        insert(con, "expenses", row)
+        audit(con, user, "EXPENSE_RECORDED", "Costing", eid, r2(amount), f"{category} ({row['cost_type']}) for {row['month']} - {paid_to[:60]}", None, row)
+    return eid

@@ -32,6 +32,7 @@ MODULES = {
     "suppliers": ("Suppliers", "building", "Operations", "Supplier master: GSTIN (input tax credit), credit days.", 4),
     "payments": ("Payments", "cash-coin", "Finance", "Customer receipts, part payments and supplier payments.", 4),
     "costing": ("Costing", "calculator", "Finance", "Material cost, overhead allocation, cost per packet and margins.", 5),
+    "livefeed": ("Live Feed", "broadcast", "Overview", "Simulated real-time business events from live_feed.py.", 5),
     "market": ("Market Prices", "graph-up-arrow", "Finance", "Real Agmarknet reference prices linked to BOM costing.", 5),
     "audit": ("Audit", "shield-check", "Control", "BOM variance, wastage, stock count differences and GST reconciliation.", 6),
     "reports": ("Reports", "file-earmark-bar-graph", "Control", "Sales, production, stock, GST and receivables reports with export.", 6),
@@ -39,7 +40,8 @@ MODULES = {
 # Built screens and their main page; modules not listed here still show the "coming in Phase N" page.
 MODULE_ENDPOINTS = {"orders": "orders.index", "customers": "customers.index", "billing": "billing.index", "production": "production.index",
                     "bom": "products.index", "inventory": "inventory.index", "purchases": "purchases.index",
-                    "suppliers": "suppliers.index", "payments": "payments.index"}
+                    "suppliers": "suppliers.index", "payments": "payments.index",
+                    "costing": "costing.index", "market": "market.index", "livefeed": "livefeed.index"}
 
 # action permissions used by Phase 4 (in addition to <module>.view / <module>.edit)
 ORDER_VERIFY = "orders.verify"            # verify or cancel any open order
@@ -47,6 +49,7 @@ ORDER_CANCEL_OWN = "orders.cancel_own"    # salesman: cancel own order before ve
 PRODUCTION_ISSUE = "production.issue"     # store keeper issues BOM materials
 PURCHASE_RECEIVE = "purchases.receive"    # goods received note (GRN)
 SUPPLIER_PAY = "payments.supplier"        # pay suppliers
+MARKET_MAPPING = "market.mapping"         # change ingredient <-> Agmarknet commodity mapping (admin)
 ADMIN_USERS = "admin.users"
 ADMIN_SECURITY_LOG = "admin.security_log"
 
@@ -62,19 +65,19 @@ def _edit(*mods):
 
 
 ROLE_PERMISSIONS = {
-    ADMIN: _ALL_DASH | _view(*MODULES) | _edit(*MODULES)
-           | {ADMIN_USERS, ADMIN_SECURITY_LOG, ORDER_VERIFY, PRODUCTION_ISSUE, PURCHASE_RECEIVE, SUPPLIER_PAY},
+    ADMIN: _ALL_DASH | _view(*MODULES) | (_edit(*MODULES) - {"livefeed.edit"})
+           | {ADMIN_USERS, ADMIN_SECURITY_LOG, ORDER_VERIFY, PRODUCTION_ISSUE, PURCHASE_RECEIVE, SUPPLIER_PAY, MARKET_MAPPING},
     SALESMAN: {DASH_SALES, DASH_RECEIVABLES}                                   # own territory only (see SCOPED_ROLES)
               | _view("orders", "customers", "bom") | _edit("orders") | {ORDER_CANCEL_OWN},
     PRODUCTION: {DASH_PRODUCTION, DASH_INVENTORY, DASH_ACTIVITY}
-                | _view("production", "bom", "inventory", "purchases", "suppliers", "costing", "market", "reports", "orders")
+                | _view("production", "bom", "inventory", "purchases", "suppliers", "costing", "market", "reports", "orders", "livefeed")
                 | _edit("production"),
     STORE: {DASH_PRODUCTION, DASH_INVENTORY, DASH_ACTIVITY}
-           | _view("inventory", "purchases", "suppliers", "production", "bom", "market")
+           | _view("inventory", "purchases", "suppliers", "production", "bom", "market", "livefeed")
            | _edit("inventory", "purchases") | {PRODUCTION_ISSUE, PURCHASE_RECEIVE},
     ACCOUNTANT: {DASH_SALES, DASH_INVENTORY, DASH_RECEIVABLES, DASH_ACTIVITY}
                 | _view("orders", "customers", "billing", "payments", "costing", "market", "audit", "reports", "purchases", "suppliers",
-                        "inventory", "bom")
+                        "inventory", "bom", "livefeed")
                 | _edit("billing", "payments", "costing", "market") | {SUPPLIER_PAY, "audit.approve_adjustment"},
     AUDITOR: _ALL_DASH                                                          # sees everything, changes nothing
              | _view(*MODULES) | {ADMIN_SECURITY_LOG},

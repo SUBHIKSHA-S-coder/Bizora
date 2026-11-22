@@ -428,7 +428,8 @@ class Integrity(Base):
                 "/suppliers/V01/edit", "/products/", "/products/P01?batches=4", "/orders/", "/orders/?status=all", "/orders/new", "/orders/SO-00500",
                 "/purchases/", "/purchases/new", f"/purchases/{po}", "/production/", "/production/?status=all", "/production/PB-00500", "/inventory/",
                 "/inventory/ledger/rm/RM01", "/inventory/ledger/fg/P01", "/billing/", f"/billing/invoice/{inv}", "/payments/",
-                "/admin/transactions", "/admin/users", "/admin/security-log", "/account/password"] + [f"/m/{m}" for m in P.MODULES]
+                "/admin/transactions", "/admin/users", "/admin/security-log", "/account/password",
+                "/costing/", "/costing/?month=2026-10&product=P05", "/market/", "/market/?rm=RM05", "/live-feed/", "/api/live-feed"] + [f"/m/{m}" for m in P.MODULES]
 
     def test_get_requests_never_write(self):
         """Browsing every screen as every role changes nothing in any table except the sign-in log."""

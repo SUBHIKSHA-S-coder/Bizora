@@ -80,7 +80,7 @@
     const f = document.getElementById('feed');
     if (f && d.activity) { const old = new Set((prev.activity?.items || []).map(e => e.ref + e.time));
       f.innerHTML = d.activity.items.map(e => `<li class="${old.has(e.ref + e.time) ? '' : 'new'}"><div class="dot ${esc(e.module)}"><i class="bi bi-${icons[e.module] || 'dot'}"></i></div>
-        <div><div class="t">${esc(e.time)} · ${esc(e.module)} · <span class="mono">${esc(e.ref)}</span></div><div class="x">${esc(e.text)}</div></div></li>`).join('');
+        <div><div class="t">${esc(e.time)} · ${esc(e.module)} · <span class="mono">${esc(e.ref)}</span>${e.simulated ? ' <span class="st st-amber">simulated</span>' : ''}</div><div class="x">${esc(e.text)}</div></div></li>`).join('');
       document.getElementById('activity-source').textContent = ({ event_log: 'live feed events', app: 'transactions made in the app', 'app+event_log': 'app transactions + live feed' })[d.activity.source] || 'latest recorded transactions'; }
   }
 
@@ -102,6 +102,9 @@
       document.getElementById('period-label').textContent = nice(d.period.start) + ' to ' + nice(d.period.end);
       document.getElementById('latest-label').textContent = nice(d.period.latest_data_date);
       liveText.textContent = 'Live · updated ' + new Date().toLocaleTimeString('en-GB');
+      const fc = document.getElementById('feed-chip');
+      if (fc && d.feed) { fc.querySelector('.live').classList.toggle('on', d.feed.running);
+        document.getElementById('feed-text').textContent = d.feed.running ? 'Live feed running' : (d.feed.started ? 'Live feed stopped' : 'Live feed not started'); }
     } catch (e) { liveText.textContent = 'Live · connection lost, retrying'; }
   }
 

@@ -1,4 +1,4 @@
-"""Order-to-Audit Management System - web application (Phases 2-4).
+"""Order-to-Audit Management System - web application (Phases 2-5).
 
 Run:   python app.py        then open http://127.0.0.1:5000
 """
@@ -6,7 +6,7 @@ from datetime import datetime
 from flask import Flask, g, render_template, redirect, url_for, session, request
 
 from config import Config
-from services import db, security, permissions, auth_service, transactions
+from services import db, security, permissions, auth_service, transactions, market
 from services.formatting import inr, nice_date
 
 
@@ -21,6 +21,7 @@ def create_app(config_overrides=None):
     seeded = auth_service.init(con, app.config["DEMO_PASSWORD"])
     transactions.init(con)          # Phase 4: production_workflow + app_audit_trail (new tables only)
     con.close()
+    market.init(app.config["DATABASE"])   # Phase 5: market price tables + views from live_prices.py (new objects only)
     app.config["SEEDED_ACCOUNTS"] = seeded
 
     app.teardown_appcontext(db.close)
@@ -44,8 +45,9 @@ def create_app(config_overrides=None):
 
     from routes import auth, dashboard, modules, admin
     from routes import customers, suppliers, products, orders, purchases, production, inventory, billing, payments
+    from routes import costing, market as market_routes, livefeed
     for bp in (auth.bp, dashboard.bp, modules.bp, admin.bp, customers.bp, suppliers.bp, products.bp, orders.bp, purchases.bp,
-               production.bp, inventory.bp, billing.bp, payments.bp):
+               production.bp, inventory.bp, billing.bp, payments.bp, costing.bp, market_routes.bp, livefeed.bp):
         app.register_blueprint(bp)
 
     @app.route("/")

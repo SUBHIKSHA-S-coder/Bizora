@@ -161,12 +161,12 @@ def activity(con, limit=12):
         rows = con.execute("SELECT event_time, module, action, reference_no, detail, username FROM app_audit_trail ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         if rows:
             sources.append("app")
-            items += [dict(time=r[0], module=r[1], type=r[2], ref=r[3], text=f"{r[4]} · by {r[5]}") for r in rows]
+            items += [dict(time=r[0], module=r[1], type=r[2], ref=r[3], text=f"{r[4]} · by {r[5]}", simulated=False) for r in rows]
     if table_exists(con, "event_log"):
         rows = con.execute("SELECT event_time, module, event_type, reference_no, message FROM event_log ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         if rows:
             sources.append("event_log")
-            items += [dict(time=r[0], module=r[1], type=r[2], ref=r[3], text=r[4]) for r in rows]
+            items += [dict(time=r[0], module=r[1], type=r[2], ref=r[3], text=r[4], simulated=True) for r in rows]
     if items:
         items.sort(key=lambda e: e["time"] or "", reverse=True)
         return "+".join(sources), items[:limit]
@@ -207,6 +207,8 @@ def build(con, user, start=None, end=None):
     if P.has(role, P.DASH_ACTIVITY):
         src, items = activity(con)
         out["activity"] = dict(source=src, items=items); out["sections"].append("activity")
+        from .market import feed_status
+        out["feed"] = feed_status(con)
     out["kpis"] = kpis(out)
     return out
 

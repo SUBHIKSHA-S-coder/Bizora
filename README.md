@@ -1,10 +1,11 @@
-# Order-to-Audit Management System — Phases 2, 3 & 4
+# Order-to-Audit Management System — Phases 2 to 5
 
 * **Phase 2:** web application, secure sign-in, role-based access.
 * **Phase 3:** ERP layout and a live dashboard built from real SQL.
-* **Phase 4:** business transactions: customers and suppliers, products and BOM, sales orders, purchase orders and goods receipt, production (plan, material issue, completion), stock ledgers, GST invoice and dispatch, customer and supplier payments.
+* **Phase 4:** business transactions: customers and suppliers, products and BOM, sales orders, purchase orders and GRN, production, stock ledgers, GST invoice and dispatch, payments.
+* **Phase 5:** costing (cost per packet, overheads, margins); real Agmarknet market prices with source and date; genuine supplier invoice rates; the simulated live feed connected to the app.
 
-Costing and market prices are Phase 5; audit and reports are Phase 6. Their pages show placeholders, and access to them is already role-controlled.
+Audit and Reports are Phase 6. Their pages show placeholders, and access to them is already role-controlled.
 
 ## Run (Windows, VS Code terminal)
 ```bat
@@ -27,6 +28,20 @@ Then open **http://127.0.0.1:5000**. Optional: run `python live_feed.py` in a se
 | `accounts` | Accountant | GST invoice and dispatch, delivery confirmation, customer receipts, supplier payments |
 | `auditor` | Auditor (read-only) | Sees every screen, the transaction trail and the security log; changes nothing |
 
+## Phase 5: costing, market prices, live feed
+| Screen | Who | What it shows |
+|---|---|---|
+| **Costing** | Admin, Accountant, Production Manager, Auditor | Monthly cost sheet per product: actual material cost from batches, standard against actual material, cost of wastage, overhead shared by kg produced, total cost per packet, margin at the list rate, realised rate and gross margin on sales, and cost per packet over the months. The Accountant and Admin record expenses. A month with no overhead recorded is **flagged, not estimated**. |
+| **Market Prices** | Admin, Accountant (change); Production, Stores, Auditor (view) | **Real** Agmarknet prices: fetch with your `DATA_GOV_IN_API_KEY`, or upload a CSV downloaded from agmarknet.gov.in. Each material shows its cost basis (**ACTUAL_INVOICE → MARKET_REFERENCE → MISSING**) with price date, age, source and match type, plus a price history chart. The ledger average is shown separately because it includes the simulated dataset. Genuine supplier invoice rates need an invoice number and a document reference. The Admin edits the ingredient ↔ commodity mapping. |
+| **Live Feed** | all roles except Salesman | `live_feed.py` events with running, stopped or not-started status, always marked **SIMULATED**. The dashboard shows the same status, and feed events in its activity list carry a *simulated* tag. |
+
+To fetch real prices, set the key in the same terminal before starting the app:
+```bat
+set DATA_GOV_IN_API_KEY=your-key
+python app.py
+```
+The key is read only from the environment; it is never stored in the project or the database.
+
 ## Demonstration: the full cycle
 | # | Sign in as | Screen | Action |
 |---|---|---|---|
@@ -40,6 +55,9 @@ Then open **http://127.0.0.1:5000**. Optional: run `python live_feed.py` in a se
 | 8 | `stores` | Purchases | Raise a PO from the reorder list, then **post the GRN** with the supplier's invoice number. Stock rises at the purchase rate. |
 | 9 | `accounts` | Purchases → PO | **Record supplier payment**. |
 | 10 | `auditor` | Transaction Trail / Inventory → ledger | Every step with user, time and before/after values. Each stock movement is in the ledgers. |
+| 11 | `accounts` | Costing | October: Potato Chips costs ₹ 26.22 against a ₹ 25 selling rate (a loss maker). Record an expense and watch the cost per packet change. |
+| 12 | `accounts` | Market Prices | Fetch (or upload) real Agmarknet prices. Potato and banana get dated market rates; packing materials stay MISSING. Record a genuine invoice rate and see it take priority. |
+| 13 | `admin` | Live Feed / Dashboard | Run `python live_feed.py` in a second terminal. Events arrive live, marked simulated. |
 
 ## How Phase 4 protects the data
 - **One place for writes:** every business write goes through `services/transactions.py`. Each action runs in one locked transaction: all affected tables are updated together, or nothing is saved if a rule fails.
@@ -56,12 +74,13 @@ Then open **http://127.0.0.1:5000**. Optional: run `python live_feed.py` in a se
 - **Safe with the live feed.** `live_feed.py` now re-reads stock from the database and locks it before each event, so the app and the feed never overwrite each other.
 - **Backup:** `backups/order_to_audit_original.db` stays byte-identical to the original.
 
-## Tests: 80 in total
+## Tests: 97 in total
 | File | Tests | Covers |
 |---|---|---|
 | `tests/test_live_prices.py` | 8 | Original offline tests, unchanged |
 | `tests/test_phase23.py` | 44 | Sign-in, sessions, CSRF, lockout, hashes, every route × role, dashboard figures, database preservation (updated for the new routes and tables) |
 | `tests/test_phase4.py` | 28 | Each module's rules and roles; rollback on errors; GST (intra- and inter-state, distributor discount); weighted-average cost; ledgers consistent; no duplicate numbers; viewing never writes; app and live feed together |
+| `tests/test_phase5.py` | 17 | October cost sheet equals the README; standard and wastage cost from SQL; expenses change overhead, with validation and roles; months without overhead flagged; Agmarknet fetch, CSV upload, no-key message; invoice beats market beats missing; nothing ever invented; mapping changes; live feed status and simulated labels |
 
 ---
 
