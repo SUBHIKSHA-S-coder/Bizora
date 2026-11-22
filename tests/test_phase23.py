@@ -22,7 +22,8 @@ PASSWORD = "Demo@2026"
 NEW_TABLES = {"user_credentials", "auth_audit_log", "production_workflow", "app_audit_trail",                     # Phase 2-4
               "market_prices", "commodity_mapping", "rm_reference_prices", "actual_purchase_rates",               # Phase 5 (from live_prices.py)
               "stock_adjustments",                                                                                # Phase 6
-              "assistant_conversations", "assistant_messages"}                                                    # Phase 8
+              "assistant_conversations", "assistant_messages",                                                    # Phase 8
+              "app_settings", "batch_overheads", "production_run_extras", "credit_notes", "offline_order_refs"}    # Phase 10
 USERS = {"admin": P.ADMIN, "sm.arun": P.SALESMAN, "prod.mgr": P.PRODUCTION, "stores": P.STORE, "accounts": P.ACCOUNTANT, "auditor": P.AUDITOR}
 
 
@@ -348,7 +349,10 @@ PHASE4_RULES = {"/customers/new", "/customers/<cid>", "/customers/<cid>/edit", "
                 "/api/live-feed",   # Phase 5 JSON status - tested in tests/test_phase5.py
                 # Phase 6 - tested for every role in tests/test_phase6.py
                 "/reports/<key>", "/reports/<key>/export.<fmt>", "/audit/pack/<month>.<fmt>", "/billing/pdf/<path:invoice_no>", "/inventory/count",
-                "/assistant/log"}   # Phase 8 - tested for every role in tests/test_phase8.py
+                "/assistant/log",   # Phase 8 - tested for every role in tests/test_phase8.py
+                # Phase 10 - public by design, tested in tests/test_benchmark.py: the service worker script, and the
+                # signed, expiring invoice-PDF link sent to customers on WhatsApp (an unsigned or edited token is a 404)
+                "/sw.js", "/billing/share/<token>"}
 
 
 class RoleAccess(Base):
