@@ -1,6 +1,8 @@
--- Order-to-Audit Management System: schema (SQLite / easily ported to MySQL/PostgreSQL)
+-- BIZORA core schema (the business tables of the original dataset).
+-- The application adds its own tables at start-up (see services/*.py SCHEMA blocks).
+-- Used by seed_benchmark.py to build an empty database for the NIT section 5 benchmark.
 
-CREATE TABLE company (
+CREATE TABLE IF NOT EXISTS company (
   company_name TEXT,
   gstin TEXT,
   address TEXT,
@@ -11,7 +13,7 @@ CREATE TABLE company (
   phone TEXT
 );
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   user_id TEXT PRIMARY KEY,
   username TEXT,
   full_name TEXT,
@@ -19,7 +21,7 @@ CREATE TABLE users (
   is_active INTEGER
 );
 
-CREATE TABLE salesmen (
+CREATE TABLE IF NOT EXISTS salesmen (
   salesman_id TEXT PRIMARY KEY,
   user_id TEXT,
   name TEXT,
@@ -29,7 +31,7 @@ CREATE TABLE salesmen (
   FOREIGN KEY (user_id) REFERENCES users(user_id)
 );
 
-CREATE TABLE customers (
+CREATE TABLE IF NOT EXISTS customers (
   customer_id TEXT PRIMARY KEY,
   customer_name TEXT,
   customer_type TEXT,
@@ -45,7 +47,7 @@ CREATE TABLE customers (
   FOREIGN KEY (salesman_id) REFERENCES salesmen(salesman_id)
 );
 
-CREATE TABLE suppliers (
+CREATE TABLE IF NOT EXISTS suppliers (
   supplier_id TEXT PRIMARY KEY,
   supplier_name TEXT,
   gstin TEXT,
@@ -55,7 +57,7 @@ CREATE TABLE suppliers (
   credit_days INTEGER
 );
 
-CREATE TABLE products (
+CREATE TABLE IF NOT EXISTS products (
   product_id TEXT PRIMARY KEY,
   product_name TEXT,
   category TEXT,
@@ -69,7 +71,7 @@ CREATE TABLE products (
   safety_stock INTEGER
 );
 
-CREATE TABLE raw_materials (
+CREATE TABLE IF NOT EXISTS raw_materials (
   rm_id TEXT PRIMARY KEY,
   rm_name TEXT,
   category TEXT,
@@ -84,7 +86,7 @@ CREATE TABLE raw_materials (
   FOREIGN KEY (default_supplier_id) REFERENCES suppliers(supplier_id)
 );
 
-CREATE TABLE bom_header (
+CREATE TABLE IF NOT EXISTS bom_header (
   bom_id TEXT PRIMARY KEY,
   product_id TEXT,
   version TEXT,
@@ -95,7 +97,7 @@ CREATE TABLE bom_header (
   FOREIGN KEY (product_id) REFERENCES products(product_id)
 );
 
-CREATE TABLE bom_lines (
+CREATE TABLE IF NOT EXISTS bom_lines (
   bom_line_id TEXT PRIMARY KEY,
   bom_id TEXT,
   product_id TEXT,
@@ -109,7 +111,7 @@ CREATE TABLE bom_lines (
   FOREIGN KEY (rm_id) REFERENCES raw_materials(rm_id)
 );
 
-CREATE TABLE opening_stock_raw_material (
+CREATE TABLE IF NOT EXISTS opening_stock_raw_material (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   as_on DATE,
   rm_id TEXT,
@@ -119,7 +121,7 @@ CREATE TABLE opening_stock_raw_material (
   FOREIGN KEY (rm_id) REFERENCES raw_materials(rm_id)
 );
 
-CREATE TABLE opening_stock_finished_goods (
+CREATE TABLE IF NOT EXISTS opening_stock_finished_goods (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   as_on DATE,
   product_id TEXT,
@@ -127,7 +129,7 @@ CREATE TABLE opening_stock_finished_goods (
   FOREIGN KEY (product_id) REFERENCES products(product_id)
 );
 
-CREATE TABLE sales_orders (
+CREATE TABLE IF NOT EXISTS sales_orders (
   order_no TEXT PRIMARY KEY,
   order_date DATE,
   order_time TEXT,
@@ -143,7 +145,7 @@ CREATE TABLE sales_orders (
   FOREIGN KEY (salesman_id) REFERENCES salesmen(salesman_id)
 );
 
-CREATE TABLE sales_order_items (
+CREATE TABLE IF NOT EXISTS sales_order_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   order_no TEXT,
   product_id TEXT,
@@ -154,7 +156,7 @@ CREATE TABLE sales_order_items (
   FOREIGN KEY (product_id) REFERENCES products(product_id)
 );
 
-CREATE TABLE invoices (
+CREATE TABLE IF NOT EXISTS invoices (
   invoice_no TEXT PRIMARY KEY,
   invoice_date DATE,
   order_no TEXT,
@@ -176,7 +178,7 @@ CREATE TABLE invoices (
   FOREIGN KEY (customer_id) REFERENCES customers(customer_id)
 );
 
-CREATE TABLE invoice_items (
+CREATE TABLE IF NOT EXISTS invoice_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   invoice_no TEXT,
   product_id TEXT,
@@ -194,7 +196,7 @@ CREATE TABLE invoice_items (
   FOREIGN KEY (product_id) REFERENCES products(product_id)
 );
 
-CREATE TABLE dispatches (
+CREATE TABLE IF NOT EXISTS dispatches (
   dispatch_no TEXT PRIMARY KEY,
   dispatch_date DATE,
   invoice_no TEXT,
@@ -208,7 +210,7 @@ CREATE TABLE dispatches (
   FOREIGN KEY (order_no) REFERENCES sales_orders(order_no)
 );
 
-CREATE TABLE customer_payments (
+CREATE TABLE IF NOT EXISTS customer_payments (
   receipt_no TEXT PRIMARY KEY,
   receipt_date DATE,
   customer_id TEXT,
@@ -222,7 +224,7 @@ CREATE TABLE customer_payments (
   FOREIGN KEY (invoice_no) REFERENCES invoices(invoice_no)
 );
 
-CREATE TABLE purchase_orders (
+CREATE TABLE IF NOT EXISTS purchase_orders (
   po_no TEXT PRIMARY KEY,
   po_date DATE,
   supplier_id TEXT,
@@ -240,7 +242,7 @@ CREATE TABLE purchase_orders (
   FOREIGN KEY (supplier_id) REFERENCES suppliers(supplier_id)
 );
 
-CREATE TABLE purchase_order_items (
+CREATE TABLE IF NOT EXISTS purchase_order_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   po_no TEXT,
   rm_id TEXT,
@@ -258,7 +260,7 @@ CREATE TABLE purchase_order_items (
   FOREIGN KEY (rm_id) REFERENCES raw_materials(rm_id)
 );
 
-CREATE TABLE supplier_payments (
+CREATE TABLE IF NOT EXISTS supplier_payments (
   payment_no TEXT PRIMARY KEY,
   payment_date DATE,
   supplier_id TEXT,
@@ -270,7 +272,7 @@ CREATE TABLE supplier_payments (
   FOREIGN KEY (po_no) REFERENCES purchase_orders(po_no)
 );
 
-CREATE TABLE production_batches (
+CREATE TABLE IF NOT EXISTS production_batches (
   batch_no TEXT PRIMARY KEY,
   production_date DATE,
   product_id TEXT,
@@ -291,7 +293,7 @@ CREATE TABLE production_batches (
   FOREIGN KEY (bom_id) REFERENCES bom_header(bom_id)
 );
 
-CREATE TABLE production_material_consumption (
+CREATE TABLE IF NOT EXISTS production_material_consumption (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   batch_no TEXT,
   production_date DATE,
@@ -308,7 +310,7 @@ CREATE TABLE production_material_consumption (
   FOREIGN KEY (rm_id) REFERENCES raw_materials(rm_id)
 );
 
-CREATE TABLE raw_material_stock_ledger (
+CREATE TABLE IF NOT EXISTS raw_material_stock_ledger (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   txn_date DATE,
   rm_id TEXT,
@@ -321,7 +323,7 @@ CREATE TABLE raw_material_stock_ledger (
   FOREIGN KEY (rm_id) REFERENCES raw_materials(rm_id)
 );
 
-CREATE TABLE finished_goods_stock_ledger (
+CREATE TABLE IF NOT EXISTS finished_goods_stock_ledger (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   txn_date DATE,
   product_id TEXT,
@@ -333,7 +335,7 @@ CREATE TABLE finished_goods_stock_ledger (
   FOREIGN KEY (product_id) REFERENCES products(product_id)
 );
 
-CREATE TABLE monthly_stock_audit (
+CREATE TABLE IF NOT EXISTS monthly_stock_audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   count_date DATE,
   item_type TEXT,
@@ -346,7 +348,7 @@ CREATE TABLE monthly_stock_audit (
   remarks TEXT
 );
 
-CREATE TABLE expenses (
+CREATE TABLE IF NOT EXISTS expenses (
   expense_id TEXT PRIMARY KEY,
   expense_date DATE,
   month TEXT,
