@@ -17,7 +17,8 @@ def index():
     from datetime import date, timedelta
     latest = date.fromisoformat(data["period"]["latest_data_date"])
     presets = [(f"Last {n} days", (latest - timedelta(days=n - 1)).isoformat(), latest.isoformat()) for n in (7, 30, 90)]
-    return render_template("dashboard.html", d=data, refresh=current_app.config["DASHBOARD_REFRESH_SECONDS"], presets=presets)
+    owner = dashboard_service.owner_summary(read_only()) if permissions.has(g.user["role"], permissions.DASH_OWNER) else None
+    return render_template("dashboard.html", d=data, refresh=current_app.config["DASHBOARD_REFRESH_SECONDS"], presets=presets, owner=owner)
 
 
 @bp.route("/api/dashboard")

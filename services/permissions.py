@@ -10,7 +10,9 @@ PRODUCTION = "Production Manager"
 STORE = "Store Keeper"
 ACCOUNTANT = "Accountant"
 AUDITOR = "Auditor (read-only)"
-ROLES = [ADMIN, SALESMAN, PRODUCTION, STORE, ACCOUNTANT, AUDITOR]
+SUPERVISOR = "Production Supervisor"   # NIT role: receipts, issues, production runs, output and wastage on the floor
+OWNER = "Owner"                        # NIT role: summary of everything, changes nothing
+ROLES = [ADMIN, SALESMAN, PRODUCTION, STORE, ACCOUNTANT, AUDITOR, SUPERVISOR, OWNER]
 
 # ---- permission catalogue -------------------------------------------------
 # dashboard sections
@@ -19,6 +21,7 @@ DASH_PRODUCTION = "dashboard.production"  # output, yield, wastage, recent batch
 DASH_INVENTORY = "dashboard.inventory"    # stock value and stock alerts
 DASH_RECEIVABLES = "dashboard.receivables"
 DASH_ACTIVITY = "dashboard.activity"      # company-wide activity feed
+DASH_OWNER = "dashboard.owner"            # owner summary: today's orders, stock, variance alerts, cost per packet, dues
 
 # module screens: key -> (title, icon, section, description, phase)
 MODULES = {
@@ -56,6 +59,7 @@ SUPPLIER_PAY = "payments.supplier"        # pay suppliers
 MARKET_MAPPING = "market.mapping"         # change ingredient <-> Agmarknet commodity mapping (admin)
 ADMIN_USERS = "admin.users"
 ADMIN_SECURITY_LOG = "admin.security_log"
+RUN_OVERHEAD = "production.overheads"     # record labour / power / gas against a production run
 
 _ALL_DASH = {DASH_SALES, DASH_PRODUCTION, DASH_INVENTORY, DASH_RECEIVABLES, DASH_ACTIVITY}
 
@@ -72,7 +76,8 @@ AUDIT_APPROVE = "audit.approve_adjustment"   # approve & post stock-count differ
 
 ROLE_PERMISSIONS = {
     ADMIN: _ALL_DASH | _view(*MODULES) | (_edit(*MODULES) - {"livefeed.edit", "assistant.edit", "forecast.edit"})
-           | {ADMIN_USERS, ADMIN_SECURITY_LOG, ORDER_VERIFY, PRODUCTION_ISSUE, PURCHASE_RECEIVE, SUPPLIER_PAY, MARKET_MAPPING, AUDIT_APPROVE},
+           | {ADMIN_USERS, ADMIN_SECURITY_LOG, ORDER_VERIFY, PRODUCTION_ISSUE, PURCHASE_RECEIVE, SUPPLIER_PAY, MARKET_MAPPING, AUDIT_APPROVE,
+              RUN_OVERHEAD, DASH_OWNER},
     SALESMAN: {DASH_SALES, DASH_RECEIVABLES}                                   # own territory only (see SCOPED_ROLES)
               | _view("orders", "customers", "bom", "assistant") | _edit("orders") | {ORDER_CANCEL_OWN},
     PRODUCTION: {DASH_PRODUCTION, DASH_INVENTORY, DASH_ACTIVITY}
@@ -84,9 +89,13 @@ ROLE_PERMISSIONS = {
     ACCOUNTANT: {DASH_SALES, DASH_INVENTORY, DASH_RECEIVABLES, DASH_ACTIVITY}
                 | _view("orders", "customers", "billing", "payments", "costing", "market", "audit", "reports", "purchases", "suppliers",
                         "inventory", "bom", "livefeed", "assistant", "forecast")
-                | _edit("billing", "payments", "costing", "market") | {SUPPLIER_PAY, AUDIT_APPROVE},
+                | _edit("billing", "payments", "costing", "market") | {SUPPLIER_PAY, AUDIT_APPROVE, RUN_OVERHEAD},
     AUDITOR: _ALL_DASH                                                          # sees everything, changes nothing
-             | _view(*MODULES) | {ADMIN_SECURITY_LOG},
+             | _view(*MODULES) | {ADMIN_SECURITY_LOG, DASH_OWNER},
+    SUPERVISOR: {DASH_PRODUCTION, DASH_INVENTORY, DASH_ACTIVITY}
+                | _view("production", "bom", "inventory", "purchases", "suppliers", "costing", "reports", "orders", "assistant", "forecast")
+                | _edit("production", "inventory", "purchases") | {PRODUCTION_ISSUE, PURCHASE_RECEIVE, RUN_OVERHEAD},
+    OWNER: _ALL_DASH | {DASH_OWNER} | (_view(*MODULES) - {"livefeed.view", "market.view"}),
 }
 
 # Roles whose sales/receivables data is limited to their own territory

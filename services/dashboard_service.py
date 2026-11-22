@@ -246,3 +246,40 @@ def kpis(d):
         k += [dict(key="outstanding", label="Customer outstanding", value=r["outstanding"], fmt="inr", icon="hourglass-split",
                    tone="bad" if r["overdue"] else "good", sub=f"Overdue ₹ {_inr(r['overdue'])} on {r['overdue_invoices']} invoices (as of today)")]
     return k
+
+
+# ---------------------------------------------------------------------------- Phase 10: owner summary (NIT section 3)
+def owner_summary(con, today=None):
+    """Today's orders, stock levels, variance alerts, cost per packet, outstanding dues - one glance for the owner."""
+    from datetime import date as _date, timedelta as _td
+    from . import transactions as T, units as U
+    t = (today or _date.today()).isoformat()
+    orders = con.execute("SELECT COUNT(DISTINCT o.order_no), COALESCE(SUM(i.line_amount),0) FROM sales_orders o JOIN sales_order_items i USING(order_no) "
+                         "WHERE o.order_date=? AND o.status NOT IN ('Cancelled','Rejected')", (t,)).fetchone()
+    pending = con.execute("SELECT COUNT(*) FROM sales_orders WHERE status='Pending Verification'").fetchone()[0]
+    fg, res = T.fg_balances(con), T.fg_reserved(con)
+    stock = [dict(product=p["product_name"], packets=fg.get(p["product_id"], 0), text=U.packets_text(fg.get(p["product_id"], 0), p["packets_per_carton"]),
+                  reserved=res.get(p["product_id"], 0)) for p in con.execute("SELECT * FROM products ORDER BY product_id")]
+    rm_bal = T.rm_balances(con)
+    low = [r["rm_name"] for r in con.execute("SELECT rm_id, rm_name, reorder_level FROM raw_materials ORDER BY rm_id") if rm_bal.get(r["rm_id"], 0) < r["reorder_level"]]
+    since = ((today or _date.today()) - _td(days=30)).isoformat()
+    alerts = []
+    for (bno,) in con.execute("SELECT batch_no FROM production_batches WHERE actual_output_packets IS NOT NULL AND production_date >= ? "
+                              "ORDER BY production_date DESC, batch_no DESC LIMIT 60", (since,)).fetchall():
+        v = T.run_variance(con, bno)
+        if v["flags"]:
+            alerts.append(dict(batch=bno, product=v["batch"]["product_name"], flags=v["flags"],
+                               detail=", ".join(f"{l['rm_name']} {l['pct']:+.1f}%" for l in v["lines"] if l["flag"]) +
+                               (f"{', ' if any(l['flag'] for l in v['lines']) else ''}yield {v['yield_']['pct']:+.1f}%" if v["yield_"]["flag"] else "")))
+    costs = []
+    for p in con.execute("SELECT product_id, product_name FROM products ORDER BY product_id"):
+        b = con.execute("SELECT batch_no FROM production_batches WHERE product_id=? AND actual_output_packets IS NOT NULL ORDER BY production_date DESC, batch_no DESC LIMIT 1",
+                        (p["product_id"],)).fetchone()
+        if b:
+            c = T.run_cost(con, b[0])
+            costs.append(dict(product=p["product_name"], batch=b[0], per_packet=c["per_packet"], selling=c["selling_rate"], margin=c["margin"],
+                              overheads=c["overhead_total"]))
+    dues = con.execute("SELECT COALESCE(SUM(balance_due),0), COALESCE(SUM(CASE WHEN due_date < ? THEN balance_due END),0), COUNT(DISTINCT customer_id) "
+                       "FROM invoices WHERE balance_due > 0", (t,)).fetchone()
+    return dict(today=t, orders=orders[0], order_value=orders[1], pending=pending, stock=stock, low=low, alerts=alerts[:8], alert_count=len(alerts),
+                costs=costs, outstanding=dues[0], overdue=dues[1], debtors=dues[2], tolerance=T.setting(con, "variance_tolerance_pct"))

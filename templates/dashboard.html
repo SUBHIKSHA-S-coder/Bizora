@@ -26,6 +26,21 @@
     </div>
   </div>
 </div>
+{% if owner %}
+<div class="panel mb-3 reveal owner-sum" id="owner-summary"><div class="ph"><h2><i class="bi bi-person-badge"></i>Owner summary · today {{ owner.today|d }}</h2><span class="muted" style="font-size:12px">variance tolerance {{ owner.tolerance|round(1) }}%</span></div>
+<div class="pb"><div class="row g-3">
+  <div class="col-sm-6 col-xl-3"><div class="kpi d1"><div class="ic"><i class="bi bi-cart3"></i></div><div class="lbl">Today's orders</div><div class="val">{{ owner.orders }}</div><div class="sub">₹ {{ owner.order_value|inr }} · {{ owner.pending }} waiting for approval</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi {{ 'bad' if owner.alert_count else 'good' }} d2"><div class="ic"><i class="bi bi-exclamation-triangle"></i></div><div class="lbl">Variance alerts (30 days)</div><div class="val">{{ owner.alert_count }}</div><div class="sub">{% for a in owner.alerts[:2] %}{{ a.batch }}: {{ a.detail }}{{ '; ' if not loop.last }}{% else %}all runs within tolerance{% endfor %}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi d3"><div class="ic"><i class="bi bi-calculator"></i></div><div class="lbl">Cost per packet (latest run)</div><div class="val">{% if owner.costs %}₹ {{ '%.2f'|format(owner.costs[0].per_packet or 0) }}{% else %}-{% endif %}</div><div class="sub">{% for c in owner.costs[:3] %}{{ c.product }}: ₹ {{ '%.2f'|format(c.per_packet or 0) }} vs ₹ {{ c.selling }}{{ '; ' if not loop.last }}{% endfor %}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi {{ 'bad' if owner.overdue else '' }} d4"><div class="ic"><i class="bi bi-hourglass-split"></i></div><div class="lbl">Outstanding dues</div><div class="val">₹ {{ owner.outstanding|inr }}</div><div class="sub">₹ {{ owner.overdue|inr }} overdue · {{ owner.debtors }} customers</div></div></div>
+</div>
+<div class="row g-3 mt-1"><div class="col-lg-6"><div class="muted" style="font-size:12px;font-weight:600">FINISHED GOODS</div>
+<table class="tbl"><tbody>{% for s in owner.stock[:8] %}<tr><td>{{ s.product }}</td><td class="num">{{ s.text }}</td><td class="num muted">{{ s.reserved|inr }} reserved</td></tr>{% endfor %}</tbody></table></div>
+<div class="col-lg-6"><div class="muted" style="font-size:12px;font-weight:600">ALERTS</div><ul class="mb-0" style="font-size:13px">
+{% for a in owner.alerts %}<li><a href="{{ url_for('production.detail', batch_no=a.batch) }}">{{ a.batch }}</a> {{ a.product }}: {{ a.detail }}</li>{% endfor %}
+{% if owner.low %}<li>Below reorder level: {{ owner.low|join(', ') }}</li>{% endif %}{% if not owner.alerts and not owner.low %}<li>No alerts.</li>{% endif %}</ul></div></div>
+</div></div>
+{% endif %}
 
 <div class="row g-3 mb-3" id="kpis">
   {% for k in d.kpis %}
