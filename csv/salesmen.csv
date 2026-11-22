@@ -1,0 +1,5 @@
+salesman_id,user_id,name,phone,territory,commission_pct
+S01,U06,Arun Kumar,98430 10001,Coimbatore City,2.0
+S02,U07,Balaji M,98430 10002,Tiruppur & Erode,2.0
+S03,U08,Karthik S,98430 10003,Pollachi & Udumalpet,2.0
+S04,U09,Dinesh R,98430 10004,Kerala & Karnataka (inter-state),2.5

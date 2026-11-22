@@ -1,0 +1,41 @@
+customer_id,customer_name,customer_type,gstin,phone,city,state,state_code,salesman_id,credit_days,credit_limit,payment_behaviour
+C001,Sakthi Stores,Retailer,33GDCTO7912B1ZB,9349817734,Coimbatore,Tamil Nadu,33,S01,0,0,Average
+C002,Vinayaga Departmental Store,Retailer,33SKLHW3615W1Z1,9266944844,Coimbatore,Tamil Nadu,33,S01,15,25000,Prompt
+C003,Kerala Super Market,Retailer,33CWPUS9785D1ZY,9414797776,Gandhipuram,Tamil Nadu,33,S01,0,0,Slow
+C004,Krishna Departmental Store,Retailer,33BFHCG2654M1ZR,9995619255,Gandhipuram,Tamil Nadu,33,S01,15,25000,Prompt
+C005,Velmurugan Agencies,Distributor,33FGYQP3803R1ZP,9596348124,Gandhipuram,Tamil Nadu,33,S01,30,150000,Prompt
+C006,Sakthi Departmental Store,Retailer,33VUFAI5386C1ZN,9803771909,Singanallur,Tamil Nadu,33,S01,15,25000,Average
+C007,Malabar Bakery,Retailer,33GOGPX7543L1ZO,9629908599,Saravanampatti,Tamil Nadu,33,S01,7,25000,Prompt
+C008,Bharath Super Market,Retailer,33ERPKP8668Q1ZQ,9873869166,Coimbatore,Tamil Nadu,33,S01,0,0,Prompt
+C009,Malabar Traders,Distributor,33TIHEA5315Q1ZL,9214257751,Singanallur,Tamil Nadu,33,S01,30,150000,Slow
+C010,Janatha Departmental Store,Retailer,33TOUNA6310P1ZB,9489747629,Coimbatore,Tamil Nadu,33,S01,0,0,Slow
+C011,Bharath Departmental Store,Retailer,33WYCMB9727Y1ZI,9610330567,Coimbatore,Tamil Nadu,33,S01,7,25000,Slow
+C012,Senthil Traders,Distributor,33NPZYT4295W1ZT,9821218382,Coimbatore,Tamil Nadu,33,S01,30,150000,Average
+C013,Ponni Distributors,Distributor,33DFIPF4608A1ZE,9777641645,Saravanampatti,Tamil Nadu,33,S01,30,150000,Prompt
+C014,Malabar Stores,Retailer (Unregistered),,9355555531,Coimbatore,Tamil Nadu,33,S01,0,0,Prompt
+C015,Bharath Departmental Store (Erode),Retailer,33SWOGM7669G1ZG,9562837684,Erode,Tamil Nadu,33,S02,0,0,Prompt
+C016,Kumaran Distributors,Distributor,33WBQQB6559Z1ZG,9305718272,Erode,Tamil Nadu,33,S02,30,150000,Prompt
+C017,Balaji Bakery,Retailer,33HGYLW2604B1Z8,9909134796,Erode,Tamil Nadu,33,S02,0,0,Slow
+C018,Kaveri Provision Store,Retailer,33FKBJZ5345Z1Z3,9847959430,Tiruppur,Tamil Nadu,33,S02,15,25000,Defaulter
+C019,Royal Distributors,Distributor,33EHZPO6138B1ZD,9611947770,Avinashi,Tamil Nadu,33,S02,30,150000,Average
+C020,New Star Bakery,Retailer,33NWBBW7615D1ZP,9188029013,Avinashi,Tamil Nadu,33,S02,0,0,Prompt
+C021,Janatha Agencies,Distributor,33YFSGK5915O1ZU,9907308348,Avinashi,Tamil Nadu,33,S02,30,150000,Slow
+C022,Vasantham Distributors,Distributor,33QOCNN3170L1ZE,9362298393,Tiruppur,Tamil Nadu,33,S02,30,150000,Prompt
+C023,Meenakshi Distributors,Distributor,33VSPZR1128V1Z9,9812308209,Tiruppur,Tamil Nadu,33,S02,30,150000,Prompt
+C024,Malabar Traders (Tiruppur),Distributor,33DCOHP6617G1ZQ,9624557080,Tiruppur,Tamil Nadu,33,S02,30,150000,Prompt
+C025,Kerala Super Market (Pollachi),Retailer,33VBIDZ3647X1Z2,9110382761,Pollachi,Tamil Nadu,33,S03,15,25000,Prompt
+C026,Kaveri Stores,Retailer (Unregistered),,9236843584,Pollachi,Tamil Nadu,33,S03,7,25000,Prompt
+C027,Bharath Stores,Retailer (Unregistered),,9367930513,Udumalpet,Tamil Nadu,33,S03,7,25000,Average
+C028,Janatha Provision Store,Retailer (Unregistered),,9354194771,Udumalpet,Tamil Nadu,33,S03,7,25000,Slow
+C029,Senthil Provision Store,Retailer,33TIYUW5065I1ZK,9141580226,Pollachi,Tamil Nadu,33,S03,0,0,Slow
+C030,Rajam Departmental Store,Retailer (Unregistered),,9427696198,Pollachi,Tamil Nadu,33,S03,15,25000,Slow
+C031,Sri Murugan Departmental Store,Retailer,33FIWZH9346M1Z8,9223847257,Pollachi,Tamil Nadu,33,S03,15,25000,Slow
+C032,Senthil Bakery,Retailer,33ZAPIU8149T1Z6,9719106699,Udumalpet,Tamil Nadu,33,S03,0,0,Prompt
+C033,Bharath Provision Store,Distributor,32YNSTR6967N1ZE,9454549587,Palakkad,Kerala,32,S04,30,150000,Average
+C034,Bharath Traders,Distributor,32NRISO4143N1ZY,9903303363,Palakkad,Kerala,32,S04,30,150000,Slow
+C035,Bharath Provision Store (Mysuru),Distributor,29AHLPR8618O1Z2,9329460134,Mysuru,Karnataka,29,S04,30,150000,Average
+C036,Ganesh Super Market,Distributor,32RQCYG6085H1ZM,9126226563,Thrissur,Kerala,32,S04,30,150000,Prompt
+C037,Vasantham Super Market,Distributor,29XOSJK3417U1ZA,9906341966,Kollegal,Karnataka,29,S04,30,150000,Slow
+C038,Mahalakshmi Provision Store,Distributor,32USMOX2988O1ZI,9598906879,Palakkad,Kerala,32,S04,30,150000,Average
+C039,Amman Distributors,Distributor,29PSNVO3607X1Z4,9378304807,Mysuru,Karnataka,29,S04,30,150000,Average
+C040,Ganesh Distributors,Distributor,29QHCHH6238R1ZF,9261953189,Mysuru,Karnataka,29,S04,30,150000,Prompt

@@ -1,0 +1,73 @@
+count_date,item_type,item_id,system_qty,physical_qty,difference,counted_by,verified_by,remarks
+2026-08-31,Raw Material,RM01,2004.26,2004.26,0.0,Selvi P,Ramesh V,
+2026-08-31,Raw Material,RM02,1246.984,1246.984,0.0,Selvi P,Ramesh V,
+2026-08-31,Raw Material,RM03,1561.822,1561.822,0.0,Selvi P,Ramesh V,
+2026-08-31,Raw Material,RM04,119.825,118.567,-1.258,Selvi P,Ramesh V,Spillage / handling loss
+2026-08-31,Raw Material,RM05,570.562,570.562,0.0,Selvi P,Ramesh V,
+2026-08-31,Raw Material,RM06,876.939,867.69,-9.249,Selvi P,Ramesh V,Spillage / handling loss
+2026-08-31,Raw Material,RM07,799.875,796.961,-2.914,Selvi P,Ramesh V,Spillage / handling loss
+2026-08-31,Raw Material,RM08,232.539,232.072,-0.467,Selvi P,Ramesh V,Spillage / handling loss
+2026-08-31,Raw Material,RM09,112.474,111.671,-0.803,Selvi P,Ramesh V,Spillage / handling loss
+2026-08-31,Raw Material,RM10,24.108,23.841,-0.267,Selvi P,Ramesh V,Spillage / handling loss
+2026-08-31,Raw Material,RM11,9293.0,9293.0,0.0,Selvi P,Ramesh V,
+2026-08-31,Raw Material,RM12,4554.0,4542.0,-12.0,Selvi P,Ramesh V,Spillage / handling loss
+2026-08-31,Raw Material,RM13,9942.0,9889.0,-53.0,Selvi P,Ramesh V,Spillage / handling loss
+2026-08-31,Raw Material,RM14,3760.0,3760.0,0.0,Selvi P,Ramesh V,
+2026-08-31,Raw Material,RM15,1485.0,1485.0,0.0,Selvi P,Ramesh V,
+2026-08-31,Raw Material,RM16,89.824,89.824,0.0,Selvi P,Ramesh V,
+2026-08-31,Finished Good,P01,986.0,986.0,0.0,Selvi P,Ramesh V,
+2026-08-31,Finished Good,P02,387.0,387.0,0.0,Selvi P,Ramesh V,
+2026-08-31,Finished Good,P03,956.0,955.0,-1.0,Selvi P,Ramesh V,Damaged / rat-bitten packets
+2026-08-31,Finished Good,P04,407.0,407.0,0.0,Selvi P,Ramesh V,
+2026-08-31,Finished Good,P05,1222.0,1222.0,0.0,Selvi P,Ramesh V,
+2026-08-31,Finished Good,P06,817.0,817.0,0.0,Selvi P,Ramesh V,
+2026-08-31,Finished Good,P07,319.0,319.0,0.0,Selvi P,Ramesh V,
+2026-08-31,Finished Good,P08,260.0,260.0,0.0,Selvi P,Ramesh V,
+2026-09-30,Raw Material,RM01,698.668,698.668,0.0,Selvi P,Ramesh V,
+2026-09-30,Raw Material,RM02,934.315,924.431,-9.884,Selvi P,Ramesh V,Spillage / handling loss
+2026-09-30,Raw Material,RM03,889.456,889.456,0.0,Selvi P,Ramesh V,
+2026-09-30,Raw Material,RM04,53.621,53.621,0.0,Selvi P,Ramesh V,
+2026-09-30,Raw Material,RM05,767.167,759.013,-8.154,Selvi P,Ramesh V,Spillage / handling loss
+2026-09-30,Raw Material,RM06,645.983,645.983,0.0,Selvi P,Ramesh V,
+2026-09-30,Raw Material,RM07,284.942,281.667,-3.275,Selvi P,Ramesh V,Spillage / handling loss
+2026-09-30,Raw Material,RM08,253.322,251.227,-2.095,Selvi P,Ramesh V,Spillage / handling loss
+2026-09-30,Raw Material,RM09,112.838,112.838,0.0,Selvi P,Ramesh V,
+2026-09-30,Raw Material,RM10,25.601,25.601,0.0,Selvi P,Ramesh V,
+2026-09-30,Raw Material,RM11,6118.0,6096.0,-22.0,Selvi P,Ramesh V,Spillage / handling loss
+2026-09-30,Raw Material,RM12,5805.0,5805.0,0.0,Selvi P,Ramesh V,
+2026-09-30,Raw Material,RM13,11462.0,11462.0,0.0,Selvi P,Ramesh V,
+2026-09-30,Raw Material,RM14,2072.0,2072.0,0.0,Selvi P,Ramesh V,
+2026-09-30,Raw Material,RM15,724.0,724.0,0.0,Selvi P,Ramesh V,
+2026-09-30,Raw Material,RM16,102.629,102.629,0.0,Selvi P,Ramesh V,
+2026-09-30,Finished Good,P01,861.0,853.0,-8.0,Selvi P,Ramesh V,Damaged / rat-bitten packets
+2026-09-30,Finished Good,P02,227.0,215.0,-12.0,Selvi P,Ramesh V,Damaged / rat-bitten packets
+2026-09-30,Finished Good,P03,570.0,570.0,0.0,Selvi P,Ramesh V,
+2026-09-30,Finished Good,P04,258.0,247.0,-11.0,Selvi P,Ramesh V,Damaged / rat-bitten packets
+2026-09-30,Finished Good,P05,641.0,641.0,0.0,Selvi P,Ramesh V,
+2026-09-30,Finished Good,P06,743.0,743.0,0.0,Selvi P,Ramesh V,
+2026-09-30,Finished Good,P07,127.0,127.0,0.0,Selvi P,Ramesh V,
+2026-09-30,Finished Good,P08,226.0,214.0,-12.0,Selvi P,Ramesh V,Damaged / rat-bitten packets
+2026-10-31,Raw Material,RM01,1878.807,1861.428,-17.379,Selvi P,Ramesh V,Spillage / handling loss
+2026-10-31,Raw Material,RM02,658.638,651.243,-7.395,Selvi P,Ramesh V,Spillage / handling loss
+2026-10-31,Raw Material,RM03,554.065,547.516,-6.549,Selvi P,Ramesh V,Spillage / handling loss
+2026-10-31,Raw Material,RM04,116.915,116.915,0.0,Selvi P,Ramesh V,
+2026-10-31,Raw Material,RM05,832.264,830.044,-2.22,Selvi P,Ramesh V,Spillage / handling loss
+2026-10-31,Raw Material,RM06,1122.461,1119.961,-2.5,Selvi P,Ramesh V,Spillage / handling loss
+2026-10-31,Raw Material,RM07,445.296,441.401,-3.895,Selvi P,Ramesh V,Spillage / handling loss
+2026-10-31,Raw Material,RM08,279.719,279.719,0.0,Selvi P,Ramesh V,
+2026-10-31,Raw Material,RM09,421.938,420.257,-1.681,Selvi P,Ramesh V,Spillage / handling loss
+2026-10-31,Raw Material,RM10,28.887,28.887,0.0,Selvi P,Ramesh V,
+2026-10-31,Raw Material,RM11,2949.0,2949.0,0.0,Selvi P,Ramesh V,
+2026-10-31,Raw Material,RM12,2462.0,2462.0,0.0,Selvi P,Ramesh V,
+2026-10-31,Raw Material,RM13,13866.0,13839.0,-27.0,Selvi P,Ramesh V,Spillage / handling loss
+2026-10-31,Raw Material,RM14,3477.0,3462.0,-15.0,Selvi P,Ramesh V,Spillage / handling loss
+2026-10-31,Raw Material,RM15,286.0,286.0,0.0,Selvi P,Ramesh V,
+2026-10-31,Raw Material,RM16,375.045,372.79,-2.255,Selvi P,Ramesh V,Spillage / handling loss
+2026-10-31,Finished Good,P01,514.0,514.0,0.0,Selvi P,Ramesh V,
+2026-10-31,Finished Good,P02,10.0,2.0,-8.0,Selvi P,Ramesh V,Damaged / rat-bitten packets
+2026-10-31,Finished Good,P03,33.0,33.0,0.0,Selvi P,Ramesh V,
+2026-10-31,Finished Good,P04,8.0,5.0,-3.0,Selvi P,Ramesh V,Damaged / rat-bitten packets
+2026-10-31,Finished Good,P05,179.0,179.0,0.0,Selvi P,Ramesh V,
+2026-10-31,Finished Good,P06,172.0,172.0,0.0,Selvi P,Ramesh V,
+2026-10-31,Finished Good,P07,25.0,25.0,0.0,Selvi P,Ramesh V,
+2026-10-31,Finished Good,P08,5.0,5.0,0.0,Selvi P,Ramesh V,

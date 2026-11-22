@@ -1,0 +1,9 @@
+product_id,product_name,category,net_weight_g,packets_per_carton,mrp,selling_rate,gst_rate,hsn_code,shelf_life_days,safety_stock
+P01,Murukku 200 g,Savoury,200,20,60,42,5,2106,90,600
+P02,Murukku 500 g,Savoury,500,10,140,98,5,2106,90,250
+P03,Mixture 200 g,Savoury,200,20,65,45,5,2106,90,600
+P04,Mixture 500 g,Savoury,500,10,150,105,5,2106,90,250
+P05,Potato Chips 100 g,Chips,100,30,35,25,5,2005,60,700
+P06,Banana Chips 200 g,Chips,200,20,75,52,5,2008,60,500
+P07,Mysore Pak 250 g,Sweets,250,20,160,110,5,1704,30,300
+P08,Besan Laddu 250 g,Sweets,250,20,140,95,5,1704,30,250

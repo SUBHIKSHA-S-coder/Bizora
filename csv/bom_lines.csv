@@ -1,0 +1,48 @@
+bom_line_id,bom_id,product_id,rm_id,rm_name,qty_per_batch,uom,qty_per_packet
+BOM01-1,BOM01,P01,RM01,Rice Flour,40.0,kg,0.2
+BOM01-2,BOM01,P01,RM03,Refined Sunflower Oil,10.0,litre,0.05
+BOM01-3,BOM01,P01,RM04,Salt & Spice Mix,1.2,kg,0.006
+BOM01-4,BOM01,P01,RM11,Printed Pouch 200 g,200.0,pcs,1.0
+BOM01-5,BOM01,P01,RM15,Master Carton (5-ply),10.0,pcs,0.05
+BOM02-1,BOM02,P02,RM01,Rice Flour,50.0,kg,0.5
+BOM02-2,BOM02,P02,RM03,Refined Sunflower Oil,12.5,litre,0.125
+BOM02-3,BOM02,P02,RM04,Salt & Spice Mix,1.5,kg,0.015
+BOM02-4,BOM02,P02,RM12,Printed Pouch 500 g,100.0,pcs,1.0
+BOM02-5,BOM02,P02,RM15,Master Carton (5-ply),10.0,pcs,0.1
+BOM03-1,BOM03,P03,RM02,Besan (Gram Flour),24.0,kg,0.1
+BOM03-2,BOM03,P03,RM09,Peanuts,8.0,kg,0.03333
+BOM03-3,BOM03,P03,RM16,Fried Gram (Pottukadalai),6.0,kg,0.025
+BOM03-4,BOM03,P03,RM03,Refined Sunflower Oil,13.0,litre,0.05417
+BOM03-5,BOM03,P03,RM04,Salt & Spice Mix,1.4,kg,0.00583
+BOM03-6,BOM03,P03,RM10,Chilli Powder,0.8,kg,0.00333
+BOM03-7,BOM03,P03,RM11,Printed Pouch 200 g,240.0,pcs,1.0
+BOM03-8,BOM03,P03,RM15,Master Carton (5-ply),12.0,pcs,0.05
+BOM04-1,BOM04,P04,RM02,Besan (Gram Flour),25.0,kg,0.25
+BOM04-2,BOM04,P04,RM09,Peanuts,8.0,kg,0.08
+BOM04-3,BOM04,P04,RM16,Fried Gram (Pottukadalai),7.0,kg,0.07
+BOM04-4,BOM04,P04,RM03,Refined Sunflower Oil,13.5,litre,0.135
+BOM04-5,BOM04,P04,RM04,Salt & Spice Mix,1.5,kg,0.015
+BOM04-6,BOM04,P04,RM10,Chilli Powder,0.8,kg,0.008
+BOM04-7,BOM04,P04,RM12,Printed Pouch 500 g,100.0,pcs,1.0
+BOM04-8,BOM04,P04,RM15,Master Carton (5-ply),10.0,pcs,0.1
+BOM05-1,BOM05,P05,RM05,Potato (raw),120.0,kg,0.4
+BOM05-2,BOM05,P05,RM03,Refined Sunflower Oil,12.0,litre,0.04
+BOM05-3,BOM05,P05,RM04,Salt & Spice Mix,0.6,kg,0.002
+BOM05-4,BOM05,P05,RM10,Chilli Powder,0.3,kg,0.001
+BOM05-5,BOM05,P05,RM13,Printed Pouch 100 g,300.0,pcs,1.0
+BOM05-6,BOM05,P05,RM15,Master Carton (5-ply),10.0,pcs,0.03333
+BOM06-1,BOM06,P06,RM06,Raw Banana (Nendran),100.0,kg,0.5
+BOM06-2,BOM06,P06,RM03,Refined Sunflower Oil,14.0,litre,0.07
+BOM06-3,BOM06,P06,RM04,Salt & Spice Mix,0.5,kg,0.0025
+BOM06-4,BOM06,P06,RM11,Printed Pouch 200 g,200.0,pcs,1.0
+BOM06-5,BOM06,P06,RM15,Master Carton (5-ply),10.0,pcs,0.05
+BOM07-1,BOM07,P07,RM02,Besan (Gram Flour),10.0,kg,0.0625
+BOM07-2,BOM07,P07,RM07,Sugar,20.0,kg,0.125
+BOM07-3,BOM07,P07,RM08,Ghee,12.0,kg,0.075
+BOM07-4,BOM07,P07,RM14,Sweet Box 250 g,160.0,pcs,1.0
+BOM07-5,BOM07,P07,RM15,Master Carton (5-ply),8.0,pcs,0.05
+BOM08-1,BOM08,P08,RM02,Besan (Gram Flour),16.0,kg,0.1
+BOM08-2,BOM08,P08,RM07,Sugar,16.0,kg,0.1
+BOM08-3,BOM08,P08,RM08,Ghee,8.0,kg,0.05
+BOM08-4,BOM08,P08,RM14,Sweet Box 250 g,160.0,pcs,1.0
+BOM08-5,BOM08,P08,RM15,Master Carton (5-ply),8.0,pcs,0.05

@@ -1,0 +1,8 @@
+supplier_id,supplier_name,gstin,city,state,supplies,credit_days
+V01,Kongu Flour Mills,33SSBKO7812B1ZN,Coimbatore,Tamil Nadu,"Rice flour, Besan, Fried gram",15
+V02,Sakthi Edible Oils,33VKUYA7232P1ZA,Erode,Tamil Nadu,Refined sunflower oil,7
+V03,Aachi Spice Traders (Demo),33YHKXV9818X1Z8,Coimbatore,Tamil Nadu,"Salt & spice mix, Chilli powder",15
+V04,Uzhavar Vegetable Mandi,,Mettupalayam,Tamil Nadu,"Potato, Raw banana",0
+V05,Palani Sugar & Dairy Agencies,33UXMHM7371K1ZZ,Palani,Tamil Nadu,"Sugar, Ghee, Peanuts",15
+V06,Flexi Pack Industries,33SVXZN7455S1ZB,Tiruppur,Tamil Nadu,"Printed pouches, Sweet boxes",30
+V07,Sri Venkateswara Corrugated Boxes,33CLWEG6363G1Z3,Coimbatore,Tamil Nadu,Master cartons,30

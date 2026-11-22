@@ -1,0 +1,513 @@
+batch_no,production_date,product_id,bom_id,shift,supervisor,expected_output_packets,actual_output_packets,wastage_packets,wastage_kg,yield_pct,wastage_reason,material_cost,material_cost_per_packet,qc_status,labour_hours
+PB-00001,2026-08-01,P04,BOM04,Night,Murugan K,100,95,5,2.5,95.0,Under-weight packets rejected,6998.96,73.67,Passed,16.2
+PB-00002,2026-08-01,P02,BOM02,Night,Murugan K,100,97,3,1.5,97.0,Under-weight packets rejected,4605.03,47.47,Passed,14.9
+PB-00003,2026-08-01,P08,BOM08,Night,Murugan K,160,154,6,1.5,96.25,Normal frying loss,8373.98,54.38,Passed,15.6
+PB-00004,2026-08-01,P07,BOM07,Day,Murugan K,160,155,5,1.25,96.88,Under-weight packets rejected,10454.91,67.45,Passed,14.2
+PB-00005,2026-08-03,P03,BOM03,Night,Murugan K,240,231,9,1.8,96.25,Sealing rejects,6839.82,29.61,Passed,14.4
+PB-00006,2026-08-03,P03,BOM03,Night,Murugan K,240,230,10,2.0,95.83,Normal frying loss,6849.23,29.78,Passed,16.8
+PB-00007,2026-08-03,P02,BOM02,Night,Murugan K,100,95,5,2.5,95.0,Normal frying loss,4560.39,48.0,Passed,18.0
+PB-00008,2026-08-03,P02,BOM02,Day,Murugan K,100,94,6,3.0,94.0,Normal breakage,4636.99,49.33,Passed,17.6
+PB-00009,2026-08-03,P06,BOM06,Day,Murugan K,200,190,10,2.0,95.0,Sealing rejects,5855.07,30.82,Passed,16.6
+PB-00010,2026-08-03,P01,BOM01,Night,Murugan K,200,195,5,1.0,97.5,Sealing rejects,3892.53,19.96,Passed,19.7
+PB-00011,2026-08-03,P05,BOM05,Night,Murugan K,300,297,3,0.3,99.0,Normal breakage,5980.69,20.14,Passed,16.6
+PB-00012,2026-08-04,P07,BOM07,Day,Murugan K,160,159,1,0.25,99.38,Under-weight packets rejected,10623.99,66.82,Passed,14.8
+PB-00013,2026-08-04,P07,BOM07,Day,Murugan K,160,150,10,2.5,93.75,Normal breakage,10446.63,69.64,Passed,19.2
+PB-00014,2026-08-04,P04,BOM04,Night,Murugan K,100,96,4,2.0,96.0,Normal breakage,6948.04,72.38,Passed,18.3
+PB-00015,2026-08-04,P04,BOM04,Night,Murugan K,100,94,6,3.0,94.0,Normal frying loss,6920.48,73.62,Passed,19.2
+PB-00016,2026-08-04,P01,BOM01,Day,Murugan K,200,192,8,1.6,96.0,Normal breakage,3864.88,20.13,Passed,17.2
+PB-00017,2026-08-04,P06,BOM06,Day,Murugan K,200,190,10,2.0,95.0,Sealing rejects,5819.03,30.63,Passed,15.4
+PB-00018,2026-08-04,P03,BOM03,Night,Murugan K,240,238,2,0.4,99.17,Normal breakage,6876.62,28.89,Passed,19.8
+PB-00019,2026-08-05,P07,BOM07,Day,Murugan K,160,156,4,1.0,97.5,Normal breakage,10496.41,67.28,Passed,15.7
+PB-00020,2026-08-05,P08,BOM08,Day,Murugan K,160,158,2,0.5,98.75,Normal breakage,8446.03,53.46,Passed,15.5
+PB-00021,2026-08-05,P01,BOM01,Day,Murugan K,200,197,3,0.6,98.5,Normal breakage,3831.13,19.45,Passed,18.7
+PB-00022,2026-08-05,P05,BOM05,Day,Murugan K,300,296,4,0.4,98.67,Normal breakage,5892.0,19.91,Passed,16.1
+PB-00023,2026-08-06,P01,BOM01,Day,Murugan K,200,197,3,0.6,98.5,Normal breakage,3807.27,19.33,Passed,18.5
+PB-00024,2026-08-06,P01,BOM01,Day,Murugan K,200,190,10,2.0,95.0,Sealing rejects,3781.5,19.9,Passed,16.1
+PB-00025,2026-08-06,P03,BOM03,Day,Murugan K,240,238,2,0.4,99.17,Normal breakage,6797.17,28.56,Passed,15.7
+PB-00026,2026-08-06,P08,BOM08,Day,Murugan K,160,155,5,1.25,96.88,Normal frying loss,8319.31,53.67,Passed,14.4
+PB-00027,2026-08-06,P06,BOM06,Night,Murugan K,200,194,6,1.2,97.0,Normal frying loss,5750.32,29.64,Passed,16.5
+PB-00028,2026-08-06,P04,BOM04,Day,Murugan K,100,95,5,2.5,95.0,Sealing rejects,6947.27,73.13,Passed,17.1
+PB-00029,2026-08-07,P03,BOM03,Night,Murugan K,240,230,10,2.0,95.83,Sealing rejects,6845.98,29.77,Passed,14.8
+PB-00030,2026-08-07,P07,BOM07,Night,Murugan K,160,153,7,1.75,95.62,Under-weight packets rejected,10586.02,69.19,Passed,18.7
+PB-00031,2026-08-07,P01,BOM01,Night,Murugan K,200,195,5,1.0,97.5,Under-weight packets rejected,3894.08,19.97,Passed,16.2
+PB-00032,2026-08-07,P05,BOM05,Night,Murugan K,300,283,17,1.7,94.33,Normal breakage,5849.39,20.67,Passed,18.6
+PB-00033,2026-08-07,P02,BOM02,Day,Murugan K,100,96,4,2.0,96.0,Normal breakage,4691.88,48.87,Passed,19.0
+PB-00034,2026-08-08,P01,BOM01,Day,Murugan K,200,197,3,0.6,98.5,Normal breakage,3898.54,19.79,Passed,17.1
+PB-00035,2026-08-08,P01,BOM01,Day,Murugan K,200,196,4,0.8,98.0,Normal frying loss,3924.08,20.02,Passed,15.6
+PB-00036,2026-08-08,P04,BOM04,Day,Murugan K,100,98,2,1.0,98.0,Normal breakage,7036.99,71.81,Passed,18.4
+PB-00037,2026-08-08,P04,BOM04,Day,Murugan K,100,96,4,2.0,96.0,Normal frying loss,7005.9,72.98,Passed,16.1
+PB-00038,2026-08-08,P06,BOM06,Night,Murugan K,200,198,2,0.4,99.0,Normal breakage,5833.76,29.46,Passed,17.8
+PB-00039,2026-08-08,P06,BOM06,Day,Murugan K,200,196,4,0.8,98.0,Normal breakage,5858.94,29.89,Passed,14.4
+PB-00040,2026-08-08,P03,BOM03,Day,Murugan K,240,233,7,1.4,97.08,Sealing rejects,6913.2,29.67,Passed,16.4
+PB-00041,2026-08-10,P08,BOM08,Day,Murugan K,160,155,5,1.25,96.88,Normal frying loss,8429.53,54.38,Passed,18.6
+PB-00042,2026-08-10,P08,BOM08,Day,Murugan K,160,154,6,1.5,96.25,Normal frying loss,8361.46,54.3,Passed,15.8
+PB-00043,2026-08-10,P03,BOM03,Day,Murugan K,240,236,4,0.8,98.33,Under-weight packets rejected,6852.51,29.04,Passed,18.6
+PB-00044,2026-08-10,P03,BOM03,Day,Murugan K,240,231,9,1.8,96.25,Normal breakage,6831.1,29.57,Passed,19.6
+PB-00045,2026-08-10,P07,BOM07,Day,Murugan K,160,154,6,1.5,96.25,Normal breakage,10433.26,67.75,Passed,17.0
+PB-00046,2026-08-10,P07,BOM07,Day,Murugan K,160,156,4,1.0,97.5,Under-weight packets rejected,10477.66,67.16,Passed,17.2
+PB-00047,2026-08-10,P01,BOM01,Night,Murugan K,200,192,8,1.6,96.0,Sealing rejects,3926.5,20.45,Passed,15.2
+PB-00048,2026-08-11,P05,BOM05,Day,Murugan K,300,297,3,0.3,99.0,Normal breakage,6012.24,20.24,Passed,19.5
+PB-00049,2026-08-11,P05,BOM05,Night,Murugan K,300,283,17,1.7,94.33,Normal frying loss,6005.51,21.22,Passed,15.4
+PB-00050,2026-08-11,P01,BOM01,Day,Murugan K,200,193,7,1.4,96.5,Normal frying loss,3921.65,20.32,Passed,14.0
+PB-00051,2026-08-11,P01,BOM01,Day,Murugan K,200,190,10,2.0,95.0,Normal breakage,3956.08,20.82,Passed,15.7
+PB-00052,2026-08-11,P08,BOM08,Day,Murugan K,160,150,10,2.5,93.75,Normal breakage,8368.11,55.79,Passed,19.3
+PB-00053,2026-08-11,P08,BOM08,Day,Murugan K,160,158,2,0.5,98.75,Normal breakage,8436.37,53.39,Passed,14.1
+PB-00054,2026-08-11,P02,BOM02,Night,Murugan K,100,96,4,2.0,96.0,Normal breakage,4659.88,48.54,Passed,16.8
+PB-00055,2026-08-12,P05,BOM05,Night,Murugan K,300,294,6,0.6,98.0,Normal breakage,6024.55,20.49,Passed,16.5
+PB-00056,2026-08-12,P05,BOM05,Night,Murugan K,300,295,5,0.5,98.33,Normal breakage,5905.86,20.02,Passed,16.5
+PB-00057,2026-08-12,P01,BOM01,Day,Murugan K,200,192,8,1.6,96.0,Normal breakage,3901.8,20.32,Passed,17.2
+PB-00058,2026-08-12,P01,BOM01,Night,Murugan K,200,196,4,0.8,98.0,Sealing rejects,3877.53,19.78,Passed,18.0
+PB-00059,2026-08-12,P03,BOM03,Night,Murugan K,240,235,5,1.0,97.92,Normal breakage,6851.63,29.16,Passed,17.6
+PB-00060,2026-08-12,P03,BOM03,Night,Murugan K,240,232,8,1.6,96.67,Normal breakage,6926.84,29.86,Passed,16.8
+PB-00061,2026-08-12,P08,BOM08,Night,Murugan K,160,151,9,2.25,94.38,Normal breakage,8360.29,55.37,Passed,19.6
+PB-00062,2026-08-13,P05,BOM05,Day,Murugan K,300,283,17,1.7,94.33,Normal breakage,5974.36,21.11,Passed,16.0
+PB-00063,2026-08-13,P05,BOM05,Night,Murugan K,300,290,10,1.0,96.67,Normal breakage,6043.38,20.84,Passed,19.6
+PB-00064,2026-08-13,P06,BOM06,Day,Murugan K,200,195,5,1.0,97.5,Normal breakage,5852.77,30.01,Passed,14.9
+PB-00065,2026-08-13,P06,BOM06,Day,Murugan K,200,167,33,6.6,83.5,Dough moisture high - breakage,5876.04,35.19,Passed,14.6
+PB-00066,2026-08-13,P02,BOM02,Night,Murugan K,100,97,3,1.5,97.0,Sealing rejects,4663.42,48.08,Passed,18.7
+PB-00067,2026-08-13,P02,BOM02,Night,Murugan K,100,99,1,0.5,99.0,Normal breakage,4664.2,47.11,Passed,17.1
+PB-00068,2026-08-13,P07,BOM07,Day,Murugan K,160,152,8,2.0,95.0,Normal breakage,10446.45,68.73,Passed,18.7
+PB-00069,2026-08-14,P04,BOM04,Night,Murugan K,100,98,2,1.0,98.0,Normal breakage,6988.69,71.31,Passed,14.6
+PB-00070,2026-08-14,P04,BOM04,Day,Murugan K,100,97,3,1.5,97.0,Sealing rejects,7050.19,72.68,Passed,16.1
+PB-00071,2026-08-14,P03,BOM03,Day,Murugan K,240,229,11,2.2,95.42,Normal breakage,6956.9,30.38,Passed,18.2
+PB-00072,2026-08-14,P03,BOM03,Day,Murugan K,240,232,8,1.6,96.67,Under-weight packets rejected,6870.78,29.62,Passed,14.8
+PB-00073,2026-08-14,P06,BOM06,Night,Murugan K,200,196,4,0.8,98.0,Sealing rejects,5807.52,29.63,Passed,17.9
+PB-00074,2026-08-14,P06,BOM06,Day,Murugan K,200,196,4,0.8,98.0,Normal breakage,5825.95,29.72,Passed,14.2
+PB-00075,2026-08-14,P01,BOM01,Day,Murugan K,200,193,7,1.4,96.5,Sealing rejects,3872.91,20.07,Passed,15.6
+PB-00076,2026-08-15,P07,BOM07,Day,Murugan K,160,157,3,0.75,98.12,Normal breakage,10424.26,66.4,Passed,17.8
+PB-00077,2026-08-15,P07,BOM07,Day,Murugan K,160,154,6,1.5,96.25,Normal frying loss,10616.05,68.94,Passed,19.3
+PB-00078,2026-08-15,P05,BOM05,Day,Murugan K,300,292,8,0.8,97.33,Normal breakage,5980.86,20.48,Passed,17.8
+PB-00079,2026-08-15,P05,BOM05,Night,Murugan K,300,291,9,0.9,97.0,Sealing rejects,6012.4,20.66,Passed,16.7
+PB-00080,2026-08-15,P03,BOM03,Day,Murugan K,240,226,14,2.8,94.17,Normal breakage,6895.27,30.51,Passed,14.8
+PB-00081,2026-08-15,P04,BOM04,Night,Murugan K,100,97,3,1.5,97.0,Normal frying loss,7126.26,73.47,Passed,14.9
+PB-00082,2026-08-15,P08,BOM08,Day,Murugan K,160,155,5,1.25,96.88,Under-weight packets rejected,8418.37,54.31,Passed,19.8
+PB-00083,2026-08-17,P01,BOM01,Night,Murugan K,200,191,9,1.8,95.5,Under-weight packets rejected,3967.43,20.77,Passed,15.9
+PB-00084,2026-08-17,P01,BOM01,Day,Murugan K,200,193,7,1.4,96.5,Normal breakage,3928.94,20.36,Passed,14.4
+PB-00085,2026-08-17,P08,BOM08,Night,Murugan K,160,133,27,6.75,83.12,Dough moisture high - breakage,8408.14,63.22,Passed,17.7
+PB-00086,2026-08-17,P03,BOM03,Night,Murugan K,240,202,38,7.6,84.17,Power cut during frying,6934.76,34.33,Passed,16.1
+PB-00087,2026-08-17,P02,BOM02,Day,Murugan K,100,97,3,1.5,97.0,Normal breakage,4774.45,49.22,Passed,17.2
+PB-00088,2026-08-17,P04,BOM04,Day,Murugan K,100,97,3,1.5,97.0,Normal breakage,7083.19,73.02,Passed,19.8
+PB-00089,2026-08-18,P03,BOM03,Day,Murugan K,240,231,9,1.8,96.25,Normal breakage,6863.65,29.71,Passed,19.4
+PB-00090,2026-08-19,P01,BOM01,Day,Murugan K,200,198,2,0.4,99.0,Normal breakage,3897.36,19.68,Passed,18.5
+PB-00091,2026-08-19,P01,BOM01,Day,Murugan K,200,195,5,1.0,97.5,Normal breakage,3939.34,20.2,Passed,14.1
+PB-00092,2026-08-19,P05,BOM05,Day,Murugan K,300,288,12,1.2,96.0,Normal breakage,6054.92,21.02,Passed,17.0
+PB-00093,2026-08-19,P05,BOM05,Day,Murugan K,300,284,16,1.6,94.67,Normal breakage,6055.58,21.32,Passed,15.8
+PB-00094,2026-08-19,P03,BOM03,Day,Murugan K,240,233,7,1.4,97.08,Sealing rejects,6846.9,29.39,Passed,18.2
+PB-00095,2026-08-19,P02,BOM02,Night,Murugan K,100,99,1,0.5,99.0,Under-weight packets rejected,4714.91,47.63,Passed,17.3
+PB-00096,2026-08-19,P06,BOM06,Day,Murugan K,200,194,6,1.2,97.0,Under-weight packets rejected,5885.15,30.34,Passed,14.3
+PB-00097,2026-08-20,P04,BOM04,Day,Murugan K,100,98,2,1.0,98.0,Sealing rejects,7055.69,72.0,Passed,19.3
+PB-00098,2026-08-20,P04,BOM04,Night,Murugan K,100,96,4,2.0,96.0,Normal breakage,7025.89,73.19,Passed,15.4
+PB-00099,2026-08-20,P03,BOM03,Day,Murugan K,240,226,14,2.8,94.17,Normal breakage,6877.59,30.43,Passed,15.8
+PB-00100,2026-08-20,P08,BOM08,Night,Murugan K,160,154,6,1.5,96.25,Under-weight packets rejected,8350.25,54.22,Passed,16.9
+PB-00101,2026-08-20,P02,BOM02,Night,Murugan K,100,96,4,2.0,96.0,Sealing rejects,4682.06,48.77,Passed,14.2
+PB-00102,2026-08-20,P01,BOM01,Day,Murugan K,200,195,5,1.0,97.5,Normal breakage,3924.62,20.13,Passed,18.9
+PB-00103,2026-08-20,P06,BOM06,Night,Murugan K,200,189,11,2.2,94.5,Under-weight packets rejected,5852.29,30.96,Passed,17.3
+PB-00104,2026-08-21,P03,BOM03,Day,Murugan K,240,238,2,0.4,99.17,Under-weight packets rejected,6910.85,29.04,Passed,14.2
+PB-00105,2026-08-21,P03,BOM03,Day,Murugan K,240,234,6,1.2,97.5,Normal breakage,6840.09,29.23,Passed,14.8
+PB-00106,2026-08-21,P05,BOM05,Day,Murugan K,300,291,9,0.9,97.0,Normal breakage,6059.97,20.82,Passed,19.3
+PB-00107,2026-08-21,P08,BOM08,Day,Murugan K,160,158,2,0.5,98.75,Under-weight packets rejected,8444.0,53.44,Passed,15.4
+PB-00108,2026-08-21,P01,BOM01,Day,Murugan K,200,195,5,1.0,97.5,Normal breakage,3883.52,19.92,Passed,19.3
+PB-00109,2026-08-22,P05,BOM05,Day,Murugan K,300,283,17,1.7,94.33,Normal breakage,6050.37,21.38,Passed,19.1
+PB-00110,2026-08-22,P01,BOM01,Day,Murugan K,200,189,11,2.2,94.5,Normal breakage,3880.37,20.53,Passed,14.7
+PB-00111,2026-08-22,P02,BOM02,Day,Murugan K,100,98,2,1.0,98.0,Normal breakage,4693.92,47.9,Passed,14.8
+PB-00112,2026-08-24,P01,BOM01,Night,Murugan K,200,198,2,0.4,99.0,Normal breakage,3868.27,19.54,Passed,17.5
+PB-00113,2026-08-24,P04,BOM04,Day,Murugan K,100,98,2,1.0,98.0,Normal breakage,7063.88,72.08,Passed,19.8
+PB-00114,2026-08-24,P06,BOM06,Night,Murugan K,200,191,9,1.8,95.5,Normal frying loss,5862.2,30.69,Passed,19.2
+PB-00115,2026-08-24,P07,BOM07,Day,Murugan K,160,153,7,1.75,95.62,Normal frying loss,10565.36,69.05,Passed,19.9
+PB-00116,2026-08-24,P03,BOM03,Night,Murugan K,240,234,6,1.2,97.5,Under-weight packets rejected,6944.43,29.68,Passed,18.5
+PB-00117,2026-08-24,P05,BOM05,Day,Murugan K,300,293,7,0.7,97.67,Normal breakage,6082.68,20.76,Passed,18.5
+PB-00118,2026-08-25,P08,BOM08,Day,Murugan K,160,153,7,1.75,95.62,Normal frying loss,8387.08,54.82,Passed,15.9
+PB-00119,2026-08-25,P08,BOM08,Day,Murugan K,160,152,8,2.0,95.0,Normal frying loss,8413.52,55.35,Passed,19.2
+PB-00120,2026-08-25,P04,BOM04,Night,Murugan K,100,94,6,3.0,94.0,Under-weight packets rejected,7061.47,75.12,Passed,16.0
+PB-00121,2026-08-25,P05,BOM05,Day,Murugan K,300,288,12,1.2,96.0,Normal frying loss,5963.54,20.71,Passed,16.6
+PB-00122,2026-08-25,P03,BOM03,Day,Murugan K,240,237,3,0.6,98.75,Normal breakage,6893.09,29.08,Passed,18.7
+PB-00123,2026-08-25,P06,BOM06,Day,Murugan K,200,193,7,1.4,96.5,Sealing rejects,5742.92,29.76,Passed,14.8
+PB-00124,2026-08-26,P04,BOM04,Night,Murugan K,100,94,6,3.0,94.0,Sealing rejects,6972.72,74.18,Passed,18.0
+PB-00125,2026-08-26,P04,BOM04,Day,Murugan K,100,95,5,2.5,95.0,Normal breakage,7064.05,74.36,Passed,16.8
+PB-00126,2026-08-26,P01,BOM01,Day,Murugan K,200,197,3,0.6,98.5,Normal frying loss,3860.96,19.6,Passed,17.5
+PB-00127,2026-08-26,P01,BOM01,Night,Murugan K,200,190,10,2.0,95.0,Normal breakage,3896.43,20.51,Passed,16.4
+PB-00128,2026-08-26,P02,BOM02,Day,Murugan K,100,96,4,2.0,96.0,Normal breakage,4707.42,49.04,Passed,17.1
+PB-00129,2026-08-26,P05,BOM05,Day,Murugan K,300,287,13,1.3,95.67,Normal breakage,5996.46,20.89,Passed,18.1
+PB-00130,2026-08-26,P03,BOM03,Day,Murugan K,240,237,3,0.6,98.75,Normal breakage,6887.0,29.06,Passed,15.0
+PB-00131,2026-08-27,P02,BOM02,Day,Murugan K,100,97,3,1.5,97.0,Normal breakage,4682.27,48.27,Passed,17.3
+PB-00132,2026-08-27,P03,BOM03,Night,Murugan K,240,237,3,0.6,98.75,Normal breakage,6882.73,29.04,Passed,15.4
+PB-00133,2026-08-28,P01,BOM01,Day,Murugan K,200,188,12,2.4,94.0,Normal frying loss,3926.24,20.88,Passed,18.1
+PB-00134,2026-08-28,P04,BOM04,Night,Murugan K,100,98,2,1.0,98.0,Normal breakage,7014.32,71.57,Passed,19.6
+PB-00135,2026-08-28,P06,BOM06,Night,Murugan K,200,198,2,0.4,99.0,Under-weight packets rejected,5797.47,29.28,Passed,15.2
+PB-00136,2026-08-28,P05,BOM05,Night,Murugan K,300,283,17,1.7,94.33,Normal breakage,6134.92,21.68,Passed,19.7
+PB-00137,2026-08-28,P02,BOM02,Day,Murugan K,100,95,5,2.5,95.0,Sealing rejects,4643.85,48.88,Passed,16.9
+PB-00138,2026-08-29,P01,BOM01,Night,Murugan K,200,198,2,0.4,99.0,Normal breakage,3941.56,19.91,Passed,17.5
+PB-00139,2026-08-29,P06,BOM06,Day,Murugan K,200,196,4,0.8,98.0,Normal breakage,5788.71,29.53,Passed,17.7
+PB-00140,2026-08-29,P04,BOM04,Day,Murugan K,100,94,6,3.0,94.0,Normal breakage,7067.0,75.18,Passed,15.9
+PB-00141,2026-08-31,P01,BOM01,Day,Murugan K,200,196,4,0.8,98.0,Under-weight packets rejected,3820.79,19.49,Passed,16.8
+PB-00142,2026-08-31,P01,BOM01,Day,Murugan K,200,188,12,2.4,94.0,Under-weight packets rejected,3881.78,20.65,Passed,15.2
+PB-00143,2026-08-31,P03,BOM03,Night,Murugan K,240,226,14,2.8,94.17,Under-weight packets rejected,6824.08,30.2,Passed,18.6
+PB-00144,2026-08-31,P06,BOM06,Night,Murugan K,200,194,6,1.2,97.0,Normal breakage,5835.95,30.08,Passed,19.6
+PB-00145,2026-08-31,P02,BOM02,Day,Murugan K,100,95,5,2.5,95.0,Normal breakage,4636.08,48.8,Passed,17.8
+PB-00146,2026-08-31,P04,BOM04,Day,Murugan K,100,97,3,1.5,97.0,Normal breakage,6889.4,71.02,Passed,15.5
+PB-00147,2026-08-31,P05,BOM05,Day,Murugan K,300,284,16,1.6,94.67,Sealing rejects,6040.79,21.27,Passed,14.8
+PB-00148,2026-09-01,P03,BOM03,Day,Murugan K,240,234,6,1.2,97.5,Normal breakage,6835.42,29.21,Passed,18.8
+PB-00149,2026-09-01,P03,BOM03,Night,Murugan K,240,236,4,0.8,98.33,Under-weight packets rejected,6845.87,29.01,Passed,16.6
+PB-00150,2026-09-01,P02,BOM02,Day,Murugan K,100,95,5,2.5,95.0,Under-weight packets rejected,4692.42,49.39,Passed,19.8
+PB-00151,2026-09-01,P02,BOM02,Day,Murugan K,100,94,6,3.0,94.0,Normal breakage,4569.79,48.61,Passed,19.1
+PB-00152,2026-09-01,P01,BOM01,Day,Murugan K,200,198,2,0.4,99.0,Normal breakage,3883.44,19.61,Passed,14.2
+PB-00153,2026-09-01,P07,BOM07,Night,Murugan K,160,151,9,2.25,94.38,Under-weight packets rejected,10438.38,69.13,Passed,19.5
+PB-00154,2026-09-01,P05,BOM05,Night,Murugan K,300,296,4,0.4,98.67,Sealing rejects,6023.3,20.35,Passed,15.8
+PB-00155,2026-09-02,P01,BOM01,Night,Murugan K,200,189,11,2.2,94.5,Normal breakage,3860.99,20.43,Passed,16.3
+PB-00156,2026-09-02,P01,BOM01,Night,Murugan K,200,188,12,2.4,94.0,Normal breakage,3908.37,20.79,Passed,19.8
+PB-00157,2026-09-02,P05,BOM05,Day,Murugan K,300,282,18,1.8,94.0,Normal frying loss,5997.5,21.27,Passed,16.1
+PB-00158,2026-09-02,P02,BOM02,Night,Murugan K,100,96,4,2.0,96.0,Normal breakage,4716.15,49.13,Passed,19.7
+PB-00159,2026-09-02,P07,BOM07,Night,Murugan K,160,156,4,1.0,97.5,Normal frying loss,10441.23,66.93,Passed,15.4
+PB-00160,2026-09-02,P06,BOM06,Night,Murugan K,200,190,10,2.0,95.0,Normal breakage,5694.56,29.97,Passed,17.2
+PB-00161,2026-09-03,P01,BOM01,Day,Murugan K,200,191,9,1.8,95.5,Normal breakage,3849.16,20.15,Passed,16.7
+PB-00162,2026-09-03,P01,BOM01,Night,Murugan K,200,195,5,1.0,97.5,Normal breakage,3939.78,20.2,Passed,18.4
+PB-00163,2026-09-03,P08,BOM08,Day,Murugan K,160,158,2,0.5,98.75,Sealing rejects,8332.53,52.74,Passed,16.3
+PB-00164,2026-09-03,P08,BOM08,Night,Murugan K,160,158,2,0.5,98.75,Normal breakage,8401.53,53.17,Passed,14.3
+PB-00165,2026-09-03,P06,BOM06,Night,Murugan K,200,198,2,0.4,99.0,Normal breakage,5777.35,29.18,Passed,18.6
+PB-00166,2026-09-03,P05,BOM05,Day,Murugan K,300,292,8,0.8,97.33,Under-weight packets rejected,5910.49,20.24,Passed,16.7
+PB-00167,2026-09-03,P02,BOM02,Day,Murugan K,100,95,5,2.5,95.0,Normal breakage,4614.11,48.57,Passed,14.3
+PB-00168,2026-09-04,P06,BOM06,Day,Murugan K,200,196,4,0.8,98.0,Normal breakage,5819.83,29.69,Passed,17.0
+PB-00169,2026-09-04,P06,BOM06,Day,Murugan K,200,191,9,1.8,95.5,Normal breakage,5851.5,30.64,Passed,18.6
+PB-00170,2026-09-04,P03,BOM03,Night,Murugan K,240,229,11,2.2,95.42,Normal breakage,6839.92,29.87,Passed,19.1
+PB-00171,2026-09-04,P03,BOM03,Day,Murugan K,240,228,12,2.4,95.0,Normal breakage,6777.92,29.73,Passed,15.7
+PB-00172,2026-09-04,P01,BOM01,Night,Murugan K,200,198,2,0.4,99.0,Sealing rejects,3906.06,19.73,Passed,14.6
+PB-00173,2026-09-04,P01,BOM01,Night,Murugan K,200,189,11,2.2,94.5,Normal breakage,3884.61,20.55,Passed,19.4
+PB-00174,2026-09-04,P05,BOM05,Night,Murugan K,300,288,12,1.2,96.0,Normal frying loss,5916.18,20.54,Passed,19.3
+PB-00175,2026-09-05,P05,BOM05,Day,Murugan K,300,298,2,0.2,99.33,Sealing rejects,6015.2,20.19,Passed,18.2
+PB-00176,2026-09-05,P05,BOM05,Night,Murugan K,300,294,6,0.6,98.0,Under-weight packets rejected,5920.97,20.14,Passed,14.5
+PB-00177,2026-09-05,P01,BOM01,Day,Murugan K,200,194,6,1.2,97.0,Sealing rejects,3860.13,19.9,Passed,17.7
+PB-00178,2026-09-05,P01,BOM01,Day,Murugan K,200,191,9,1.8,95.5,Normal breakage,3898.49,20.41,Passed,15.7
+PB-00179,2026-09-05,P08,BOM08,Night,Murugan K,160,154,6,1.5,96.25,Normal breakage,8361.64,54.3,Passed,14.3
+PB-00180,2026-09-05,P08,BOM08,Day,Murugan K,160,157,3,0.75,98.12,Normal breakage,8375.64,53.35,Passed,14.8
+PB-00181,2026-09-05,P04,BOM04,Day,Murugan K,100,95,5,2.5,95.0,Normal frying loss,6867.93,72.29,Passed,16.9
+PB-00182,2026-09-07,P02,BOM02,Night,Murugan K,100,98,2,1.0,98.0,Normal breakage,4695.63,47.91,Passed,15.2
+PB-00183,2026-09-07,P02,BOM02,Day,Murugan K,100,97,3,1.5,97.0,Under-weight packets rejected,4726.05,48.72,Passed,19.3
+PB-00184,2026-09-07,P05,BOM05,Day,Murugan K,300,295,5,0.5,98.33,Normal frying loss,5922.89,20.08,Passed,17.0
+PB-00185,2026-09-07,P05,BOM05,Night,Murugan K,300,288,12,1.2,96.0,Normal breakage,6058.87,21.04,Passed,18.0
+PB-00186,2026-09-07,P01,BOM01,Day,Murugan K,200,188,12,2.4,94.0,Normal breakage,3894.83,20.72,Passed,17.9
+PB-00187,2026-09-07,P01,BOM01,Day,Murugan K,200,188,12,2.4,94.0,Normal breakage,3914.89,20.82,Passed,16.7
+PB-00188,2026-09-07,P03,BOM03,Night,Murugan K,240,236,4,0.8,98.33,Normal frying loss,6732.91,28.53,Passed,16.4
+PB-00189,2026-09-08,P08,BOM08,Night,Murugan K,160,157,3,0.75,98.12,Normal breakage,8353.5,53.21,Passed,16.8
+PB-00190,2026-09-08,P08,BOM08,Day,Murugan K,160,152,8,2.0,95.0,Sealing rejects,8309.99,54.67,Passed,19.5
+PB-00191,2026-09-08,P02,BOM02,Day,Murugan K,100,96,4,2.0,96.0,Under-weight packets rejected,4678.13,48.73,Passed,18.9
+PB-00192,2026-09-08,P04,BOM04,Day,Murugan K,100,95,5,2.5,95.0,Normal breakage,6889.94,72.53,Passed,16.9
+PB-00193,2026-09-08,P06,BOM06,Day,Murugan K,200,196,4,0.8,98.0,Normal frying loss,5755.64,29.37,Passed,15.1
+PB-00194,2026-09-08,P03,BOM03,Night,Murugan K,240,235,5,1.0,97.92,Normal frying loss,6769.83,28.81,Passed,17.3
+PB-00195,2026-09-08,P07,BOM07,Day,Murugan K,160,158,2,0.5,98.75,Normal frying loss,10404.75,65.85,Passed,19.3
+PB-00196,2026-09-09,P01,BOM01,Night,Murugan K,200,197,3,0.6,98.5,Sealing rejects,3906.64,19.83,Passed,14.9
+PB-00197,2026-09-09,P01,BOM01,Day,Murugan K,200,189,11,2.2,94.5,Sealing rejects,3923.5,20.76,Passed,15.8
+PB-00198,2026-09-09,P08,BOM08,Day,Murugan K,160,155,5,1.25,96.88,Normal breakage,8318.06,53.66,Passed,15.2
+PB-00199,2026-09-09,P04,BOM04,Day,Murugan K,100,94,6,3.0,94.0,Normal frying loss,6991.17,74.37,Passed,16.4
+PB-00200,2026-09-09,P05,BOM05,Night,Murugan K,300,291,9,0.9,97.0,Normal breakage,5981.59,20.56,Passed,19.3
+PB-00201,2026-09-09,P02,BOM02,Day,Murugan K,100,98,2,1.0,98.0,Under-weight packets rejected,4668.66,47.64,Passed,19.0
+PB-00202,2026-09-09,P03,BOM03,Day,Murugan K,240,225,15,3.0,93.75,Normal frying loss,6852.0,30.45,Passed,16.5
+PB-00203,2026-09-10,P01,BOM01,Day,Murugan K,200,189,11,2.2,94.5,Normal breakage,3854.96,20.4,Passed,18.5
+PB-00204,2026-09-10,P01,BOM01,Night,Murugan K,200,198,2,0.4,99.0,Under-weight packets rejected,3825.27,19.32,Passed,18.6
+PB-00205,2026-09-10,P07,BOM07,Day,Murugan K,160,137,23,5.75,85.62,"Oil over-heated, burnt batch",10457.52,76.33,Passed,14.7
+PB-00206,2026-09-10,P03,BOM03,Day,Murugan K,240,230,10,2.0,95.83,Normal breakage,6805.71,29.59,Passed,19.1
+PB-00207,2026-09-10,P04,BOM04,Night,Murugan K,100,97,3,1.5,97.0,Normal breakage,6939.83,71.54,Passed,15.3
+PB-00208,2026-09-11,P05,BOM05,Day,Murugan K,300,298,2,0.2,99.33,Normal breakage,5970.1,20.03,Passed,16.7
+PB-00209,2026-09-11,P05,BOM05,Day,Murugan K,300,284,16,1.6,94.67,Under-weight packets rejected,6000.69,21.13,Passed,15.9
+PB-00210,2026-09-11,P08,BOM08,Day,Murugan K,160,154,6,1.5,96.25,Sealing rejects,8342.94,54.17,Passed,17.0
+PB-00211,2026-09-11,P03,BOM03,Night,Murugan K,240,236,4,0.8,98.33,Normal breakage,6819.88,28.9,Passed,17.5
+PB-00212,2026-09-11,P06,BOM06,Day,Murugan K,200,188,12,2.4,94.0,Normal breakage,5790.08,30.8,Passed,15.4
+PB-00213,2026-09-11,P04,BOM04,Day,Murugan K,100,96,4,2.0,96.0,Sealing rejects,6962.85,72.53,Passed,15.6
+PB-00214,2026-09-11,P01,BOM01,Night,Murugan K,200,196,4,0.8,98.0,Normal breakage,3902.41,19.91,Passed,18.1
+PB-00215,2026-09-12,P06,BOM06,Day,Murugan K,200,197,3,0.6,98.5,Under-weight packets rejected,5726.77,29.07,Passed,14.0
+PB-00216,2026-09-12,P06,BOM06,Day,Murugan K,200,191,9,1.8,95.5,Normal breakage,5852.33,30.64,Passed,17.8
+PB-00217,2026-09-12,P02,BOM02,Night,Murugan K,100,99,1,0.5,99.0,Under-weight packets rejected,4720.51,47.68,Passed,16.5
+PB-00218,2026-09-12,P02,BOM02,Day,Murugan K,100,96,4,2.0,96.0,Normal breakage,4720.68,49.17,Passed,17.6
+PB-00219,2026-09-12,P03,BOM03,Day,Murugan K,240,230,10,2.0,95.83,Normal frying loss,6766.77,29.42,Passed,15.9
+PB-00220,2026-09-12,P03,BOM03,Night,Murugan K,240,229,11,2.2,95.42,Under-weight packets rejected,6828.29,29.82,Passed,14.8
+PB-00221,2026-09-12,P08,BOM08,Night,Murugan K,160,153,7,1.75,95.62,Under-weight packets rejected,8280.77,54.12,Passed,15.3
+PB-00222,2026-09-14,P02,BOM02,Night,Murugan K,100,96,4,2.0,96.0,Normal breakage,4640.32,48.34,Passed,19.3
+PB-00223,2026-09-14,P02,BOM02,Night,Murugan K,100,94,6,3.0,94.0,Under-weight packets rejected,4684.89,49.84,Passed,14.6
+PB-00224,2026-09-14,P06,BOM06,Day,Murugan K,200,189,11,2.2,94.5,Normal breakage,5698.48,30.15,Passed,14.2
+PB-00225,2026-09-14,P06,BOM06,Night,Murugan K,200,191,9,1.8,95.5,Normal breakage,5770.11,30.21,Passed,17.7
+PB-00226,2026-09-14,P01,BOM01,Day,Murugan K,200,197,3,0.6,98.5,Normal frying loss,3926.44,19.93,Passed,15.9
+PB-00227,2026-09-14,P01,BOM01,Day,Murugan K,200,198,2,0.4,99.0,Under-weight packets rejected,3816.91,19.28,Passed,14.1
+PB-00228,2026-09-14,P05,BOM05,Day,Murugan K,300,295,5,0.5,98.33,Normal frying loss,6020.4,20.41,Passed,19.4
+PB-00229,2026-09-15,P08,BOM08,Night,Murugan K,160,155,5,1.25,96.88,Sealing rejects,8582.59,55.37,Passed,19.4
+PB-00230,2026-09-15,P08,BOM08,Day,Murugan K,160,152,8,2.0,95.0,Normal frying loss,8490.77,55.86,Passed,19.3
+PB-00231,2026-09-15,P06,BOM06,Day,Murugan K,200,195,5,1.0,97.5,Under-weight packets rejected,5723.24,29.35,Passed,16.6
+PB-00232,2026-09-15,P04,BOM04,Night,Murugan K,100,96,4,2.0,96.0,Under-weight packets rejected,7013.13,73.05,Passed,17.9
+PB-00233,2026-09-15,P03,BOM03,Day,Murugan K,240,227,13,2.6,94.58,Under-weight packets rejected,6753.48,29.75,Passed,18.8
+PB-00234,2026-09-15,P01,BOM01,Day,Murugan K,200,190,10,2.0,95.0,Normal frying loss,3899.68,20.52,Passed,15.0
+PB-00235,2026-09-15,P02,BOM02,Day,Murugan K,100,97,3,1.5,97.0,Under-weight packets rejected,4691.59,48.37,Passed,20.0
+PB-00236,2026-09-16,P07,BOM07,Night,Murugan K,160,158,2,0.5,98.75,Normal frying loss,10978.6,69.48,Passed,17.2
+PB-00237,2026-09-16,P07,BOM07,Night,Murugan K,160,156,4,1.0,97.5,Sealing rejects,10782.78,69.12,Passed,15.5
+PB-00238,2026-09-16,P05,BOM05,Day,Murugan K,300,283,17,1.7,94.33,Normal breakage,6054.08,21.39,Passed,19.3
+PB-00239,2026-09-16,P05,BOM05,Night,Murugan K,300,286,14,1.4,95.33,Under-weight packets rejected,6057.09,21.18,Passed,16.5
+PB-00240,2026-09-16,P06,BOM06,Day,Murugan K,200,189,11,2.2,94.5,Normal frying loss,5800.31,30.69,Passed,14.8
+PB-00241,2026-09-16,P06,BOM06,Day,Murugan K,200,198,2,0.4,99.0,Normal breakage,5813.73,29.36,Passed,17.6
+PB-00242,2026-09-16,P03,BOM03,Night,Murugan K,240,236,4,0.8,98.33,Normal breakage,6722.98,28.49,Passed,16.5
+PB-00243,2026-09-17,P01,BOM01,Night,Murugan K,200,189,11,2.2,94.5,Sealing rejects,3952.02,20.91,Passed,14.4
+PB-00244,2026-09-17,P01,BOM01,Day,Murugan K,200,190,10,2.0,95.0,Sealing rejects,3894.04,20.49,Passed,19.3
+PB-00245,2026-09-17,P05,BOM05,Day,Murugan K,300,285,15,1.5,95.0,Sealing rejects,6138.52,21.54,Passed,14.1
+PB-00246,2026-09-17,P05,BOM05,Day,Murugan K,300,296,4,0.4,98.67,Normal frying loss,6107.47,20.63,Passed,18.6
+PB-00247,2026-09-17,P07,BOM07,Day,Murugan K,160,156,4,1.0,97.5,Normal frying loss,10886.76,69.79,Passed,16.1
+PB-00248,2026-09-17,P07,BOM07,Day,Murugan K,160,150,10,2.5,93.75,Under-weight packets rejected,10817.01,72.11,Passed,19.6
+PB-00249,2026-09-17,P02,BOM02,Night,Murugan K,100,94,6,3.0,94.0,Sealing rejects,4636.52,49.32,Passed,15.8
+PB-00250,2026-09-18,P01,BOM01,Day,Murugan K,200,190,10,2.0,95.0,Sealing rejects,3858.51,20.31,Passed,17.8
+PB-00251,2026-09-18,P01,BOM01,Night,Murugan K,200,188,12,2.4,94.0,Normal breakage,3882.98,20.65,Passed,16.6
+PB-00252,2026-09-18,P06,BOM06,Day,Murugan K,200,191,9,1.8,95.5,Normal breakage,5833.64,30.54,Passed,16.2
+PB-00253,2026-09-18,P06,BOM06,Day,Murugan K,200,197,3,0.6,98.5,Under-weight packets rejected,5709.34,28.98,Passed,15.2
+PB-00254,2026-09-18,P04,BOM04,Night,Murugan K,100,97,3,1.5,97.0,Normal breakage,6940.45,71.55,Passed,15.8
+PB-00255,2026-09-18,P04,BOM04,Night,Murugan K,100,95,5,2.5,95.0,Under-weight packets rejected,6997.52,73.66,Passed,18.6
+PB-00256,2026-09-18,P03,BOM03,Day,Murugan K,240,227,13,2.6,94.58,Under-weight packets rejected,6826.31,30.07,Passed,17.8
+PB-00257,2026-09-19,P02,BOM02,Day,Murugan K,100,97,3,1.5,97.0,Normal breakage,4620.4,47.63,Passed,15.4
+PB-00258,2026-09-19,P02,BOM02,Day,Murugan K,100,97,3,1.5,97.0,Normal breakage,4724.65,48.71,Passed,14.9
+PB-00259,2026-09-19,P03,BOM03,Day,Murugan K,240,232,8,1.6,96.67,Normal breakage,6861.32,29.57,Passed,14.7
+PB-00260,2026-09-19,P03,BOM03,Day,Murugan K,240,228,12,2.4,95.0,Normal breakage,6766.18,29.68,Passed,15.7
+PB-00261,2026-09-19,P01,BOM01,Day,Murugan K,200,197,3,0.6,98.5,Under-weight packets rejected,3897.1,19.78,Passed,14.9
+PB-00262,2026-09-19,P01,BOM01,Day,Murugan K,200,189,11,2.2,94.5,Normal breakage,3882.3,20.54,Passed,16.6
+PB-00263,2026-09-19,P06,BOM06,Day,Murugan K,200,195,5,1.0,97.5,Normal breakage,5777.25,29.63,Passed,14.0
+PB-00264,2026-09-21,P05,BOM05,Day,Murugan K,300,295,5,0.5,98.33,Sealing rejects,6072.69,20.59,Passed,15.5
+PB-00265,2026-09-21,P05,BOM05,Day,Murugan K,300,284,16,1.6,94.67,Normal frying loss,6014.81,21.18,Passed,19.9
+PB-00266,2026-09-21,P02,BOM02,Night,Murugan K,100,98,2,1.0,98.0,Sealing rejects,4658.25,47.53,Passed,18.2
+PB-00267,2026-09-21,P02,BOM02,Day,Murugan K,100,95,5,2.5,95.0,Normal breakage,4613.8,48.57,Passed,14.8
+PB-00268,2026-09-21,P03,BOM03,Night,Murugan K,240,227,13,2.6,94.58,Normal breakage,6938.8,30.57,Passed,18.7
+PB-00269,2026-09-21,P03,BOM03,Day,Murugan K,240,226,14,2.8,94.17,Normal frying loss,6947.36,30.74,Passed,18.8
+PB-00270,2026-09-21,P01,BOM01,Day,Murugan K,200,188,12,2.4,94.0,Under-weight packets rejected,3898.22,20.74,Passed,19.7
+PB-00271,2026-09-22,P01,BOM01,Day,Murugan K,200,193,7,1.4,96.5,Normal breakage,3842.01,19.91,Passed,14.4
+PB-00272,2026-09-22,P01,BOM01,Night,Murugan K,200,188,12,2.4,94.0,Sealing rejects,3878.84,20.63,Passed,19.9
+PB-00273,2026-09-22,P05,BOM05,Day,Murugan K,300,298,2,0.2,99.33,Normal breakage,6162.99,20.68,Passed,18.0
+PB-00274,2026-09-22,P05,BOM05,Day,Murugan K,300,293,7,0.7,97.67,Normal breakage,6011.26,20.52,Passed,17.6
+PB-00275,2026-09-22,P02,BOM02,Night,Murugan K,100,97,3,1.5,97.0,Under-weight packets rejected,4706.46,48.52,Passed,16.5
+PB-00276,2026-09-22,P02,BOM02,Day,Murugan K,100,94,6,3.0,94.0,Normal frying loss,4750.12,50.53,Passed,18.1
+PB-00277,2026-09-22,P07,BOM07,Night,Murugan K,160,158,2,0.5,98.75,Under-weight packets rejected,10945.33,69.27,Passed,19.1
+PB-00278,2026-09-23,P06,BOM06,Day,Murugan K,200,198,2,0.4,99.0,Normal frying loss,5727.17,28.93,Passed,19.9
+PB-00279,2026-09-23,P06,BOM06,Day,Murugan K,200,193,7,1.4,96.5,Normal breakage,5753.15,29.81,Passed,18.2
+PB-00280,2026-09-23,P03,BOM03,Night,Murugan K,240,231,9,1.8,96.25,Normal breakage,6875.95,29.77,Passed,14.8
+PB-00281,2026-09-23,P03,BOM03,Day,Murugan K,240,234,6,1.2,97.5,Normal breakage,6897.46,29.48,Passed,19.7
+PB-00282,2026-09-23,P01,BOM01,Night,Murugan K,200,188,12,2.4,94.0,Sealing rejects,3943.07,20.97,Passed,16.0
+PB-00283,2026-09-23,P01,BOM01,Day,Murugan K,200,191,9,1.8,95.5,Sealing rejects,3873.19,20.28,Passed,17.9
+PB-00284,2026-09-23,P08,BOM08,Night,Murugan K,160,156,4,1.0,97.5,Normal breakage,8692.08,55.72,Passed,17.9
+PB-00285,2026-09-24,P05,BOM05,Day,Murugan K,300,294,6,0.6,98.0,Normal breakage,6171.45,20.99,Passed,17.2
+PB-00286,2026-09-24,P05,BOM05,Day,Murugan K,300,286,14,1.4,95.33,Normal breakage,6236.72,21.81,Passed,15.0
+PB-00287,2026-09-24,P01,BOM01,Day,Murugan K,200,194,6,1.2,97.0,Under-weight packets rejected,3924.81,20.23,Passed,17.6
+PB-00288,2026-09-24,P01,BOM01,Night,Murugan K,200,190,10,2.0,95.0,Normal frying loss,3918.47,20.62,Passed,19.8
+PB-00289,2026-09-24,P02,BOM02,Day,Murugan K,100,98,2,1.0,98.0,Sealing rejects,4694.5,47.9,Passed,15.7
+PB-00290,2026-09-24,P02,BOM02,Day,Murugan K,100,99,1,0.5,99.0,Under-weight packets rejected,4764.08,48.12,Passed,19.1
+PB-00291,2026-09-24,P07,BOM07,Day,Murugan K,160,152,8,2.0,95.0,Under-weight packets rejected,10803.91,71.08,Passed,19.8
+PB-00292,2026-09-25,P05,BOM05,Day,Murugan K,300,295,5,0.5,98.33,Normal frying loss,6101.04,20.68,Passed,15.9
+PB-00293,2026-09-25,P05,BOM05,Day,Murugan K,300,283,17,1.7,94.33,Normal breakage,6260.56,22.12,Passed,14.9
+PB-00294,2026-09-25,P08,BOM08,Day,Murugan K,160,156,4,1.0,97.5,Under-weight packets rejected,8599.29,55.12,Passed,15.7
+PB-00295,2026-09-25,P08,BOM08,Night,Murugan K,160,157,3,0.75,98.12,Normal breakage,8593.79,54.74,Passed,15.5
+PB-00296,2026-09-25,P03,BOM03,Day,Murugan K,240,233,7,1.4,97.08,Normal breakage,6989.89,30.0,Passed,14.8
+PB-00297,2026-09-25,P03,BOM03,Day,Murugan K,240,233,7,1.4,97.08,Normal breakage,6910.44,29.66,Passed,16.0
+PB-00298,2026-09-25,P04,BOM04,Day,Murugan K,100,94,6,3.0,94.0,Normal breakage,7055.77,75.06,Passed,14.3
+PB-00299,2026-09-26,P01,BOM01,Night,Murugan K,200,197,3,0.6,98.5,Normal breakage,3912.63,19.86,Passed,16.9
+PB-00300,2026-09-26,P01,BOM01,Day,Murugan K,200,194,6,1.2,97.0,Normal breakage,3931.72,20.27,Passed,14.4
+PB-00301,2026-09-26,P05,BOM05,Day,Murugan K,300,291,9,0.9,97.0,Under-weight packets rejected,6197.77,21.3,Passed,14.1
+PB-00302,2026-09-26,P05,BOM05,Day,Murugan K,300,292,8,0.8,97.33,Normal breakage,6250.2,21.4,Passed,19.7
+PB-00303,2026-09-26,P04,BOM04,Day,Murugan K,100,95,5,2.5,95.0,Normal breakage,7079.96,74.53,Passed,14.3
+PB-00304,2026-09-26,P04,BOM04,Day,Murugan K,100,99,1,0.5,99.0,Normal breakage,7128.99,72.01,Passed,16.6
+PB-00305,2026-09-26,P02,BOM02,Day,Murugan K,100,98,2,1.0,98.0,Normal breakage,4701.66,47.98,Passed,15.0
+PB-00306,2026-09-28,P08,BOM08,Day,Murugan K,160,133,27,6.75,83.12,"Oil over-heated, burnt batch",8539.19,64.2,Passed,15.3
+PB-00307,2026-09-28,P08,BOM08,Night,Murugan K,160,151,9,2.25,94.38,Sealing rejects,8563.73,56.71,Passed,14.3
+PB-00308,2026-09-28,P05,BOM05,Day,Murugan K,300,297,3,0.3,99.0,Sealing rejects,6232.68,20.99,Passed,15.9
+PB-00309,2026-09-28,P05,BOM05,Day,Murugan K,300,290,10,1.0,96.67,Normal breakage,6145.57,21.19,Passed,17.5
+PB-00310,2026-09-28,P01,BOM01,Night,Murugan K,200,197,3,0.6,98.5,Normal breakage,3914.77,19.87,Passed,15.4
+PB-00311,2026-09-28,P01,BOM01,Night,Murugan K,200,198,2,0.4,99.0,Sealing rejects,3911.82,19.76,Passed,17.1
+PB-00312,2026-09-28,P03,BOM03,Night,Murugan K,240,228,12,2.4,95.0,Sealing rejects,6916.94,30.34,Passed,14.4
+PB-00313,2026-09-29,P06,BOM06,Night,Murugan K,200,198,2,0.4,99.0,Normal frying loss,5811.11,29.35,Passed,19.0
+PB-00314,2026-09-29,P06,BOM06,Day,Murugan K,200,196,4,0.8,98.0,Normal frying loss,5728.84,29.23,Passed,15.6
+PB-00315,2026-09-29,P02,BOM02,Day,Murugan K,100,97,3,1.5,97.0,Normal breakage,4790.58,49.39,Passed,18.5
+PB-00316,2026-09-29,P02,BOM02,Night,Murugan K,100,95,5,2.5,95.0,Normal frying loss,4712.8,49.61,Passed,19.7
+PB-00317,2026-09-29,P03,BOM03,Day,Murugan K,240,230,10,2.0,95.83,Sealing rejects,6888.34,29.95,Passed,17.1
+PB-00318,2026-09-29,P03,BOM03,Night,Murugan K,240,234,6,1.2,97.5,Under-weight packets rejected,6918.62,29.57,Passed,15.7
+PB-00319,2026-09-29,P07,BOM07,Day,Murugan K,160,156,4,1.0,97.5,Sealing rejects,11009.93,70.58,Passed,14.6
+PB-00320,2026-09-30,P08,BOM08,Day,Murugan K,160,136,24,6.0,85.0,Dough moisture high - breakage,8596.07,63.21,Passed,15.2
+PB-00321,2026-09-30,P08,BOM08,Day,Murugan K,160,152,8,2.0,95.0,Normal breakage,8600.13,56.58,Passed,15.3
+PB-00322,2026-09-30,P01,BOM01,Day,Murugan K,200,194,6,1.2,97.0,Normal breakage,3964.54,20.44,Passed,18.5
+PB-00323,2026-09-30,P01,BOM01,Day,Murugan K,200,197,3,0.6,98.5,Normal breakage,3909.44,19.84,Passed,14.6
+PB-00324,2026-09-30,P06,BOM06,Night,Murugan K,200,192,8,1.6,96.0,Sealing rejects,5807.54,30.25,Passed,15.6
+PB-00325,2026-09-30,P06,BOM06,Day,Murugan K,200,197,3,0.6,98.5,Under-weight packets rejected,5692.74,28.9,Passed,19.3
+PB-00326,2026-09-30,P04,BOM04,Day,Murugan K,100,98,2,1.0,98.0,Under-weight packets rejected,7129.84,72.75,Passed,16.1
+PB-00327,2026-10-01,P07,BOM07,Night,Murugan K,160,157,3,0.75,98.12,Sealing rejects,10871.31,69.24,Passed,19.2
+PB-00328,2026-10-01,P07,BOM07,Day,Murugan K,160,152,8,2.0,95.0,Normal breakage,10873.08,71.53,Passed,19.9
+PB-00329,2026-10-01,P02,BOM02,Night,Murugan K,100,95,5,2.5,95.0,Sealing rejects,4736.68,49.86,Passed,14.6
+PB-00330,2026-10-01,P02,BOM02,Day,Murugan K,100,96,4,2.0,96.0,Sealing rejects,4651.04,48.45,Passed,16.1
+PB-00331,2026-10-01,P05,BOM05,Day,Murugan K,300,289,11,1.1,96.33,Normal breakage,6134.1,21.23,Passed,14.3
+PB-00332,2026-10-01,P05,BOM05,Night,Murugan K,300,290,10,1.0,96.67,Normal breakage,6209.62,21.41,Passed,14.3
+PB-00333,2026-10-01,P08,BOM08,Day,Murugan K,160,155,5,1.25,96.88,Normal breakage,8554.86,55.19,Passed,19.3
+PB-00334,2026-10-02,P01,BOM01,Day,Murugan K,200,191,9,1.8,95.5,Under-weight packets rejected,3873.68,20.28,Passed,18.0
+PB-00335,2026-10-02,P01,BOM01,Day,Murugan K,200,196,4,0.8,98.0,Normal breakage,3856.28,19.67,Passed,18.3
+PB-00336,2026-10-02,P08,BOM08,Night,Murugan K,160,140,20,5.0,87.5,Power cut during frying,8625.22,61.61,Passed,17.8
+PB-00337,2026-10-02,P08,BOM08,Day,Murugan K,160,155,5,1.25,96.88,Normal frying loss,8571.49,55.3,Passed,18.8
+PB-00338,2026-10-02,P03,BOM03,Day,Murugan K,240,228,12,2.4,95.0,Under-weight packets rejected,6899.45,30.26,Passed,14.8
+PB-00339,2026-10-02,P03,BOM03,Day,Murugan K,240,204,36,7.2,85.0,Sealing machine fault - pouch leakage,6964.31,34.14,Passed,18.5
+PB-00340,2026-10-02,P07,BOM07,Day,Murugan K,160,155,5,1.25,96.88,Normal breakage,10820.8,69.81,Passed,18.5
+PB-00341,2026-10-03,P01,BOM01,Night,Murugan K,200,194,6,1.2,97.0,Sealing rejects,3921.65,20.21,Passed,19.0
+PB-00342,2026-10-03,P01,BOM01,Day,Murugan K,200,195,5,1.0,97.5,Normal breakage,3840.49,19.69,Passed,19.9
+PB-00343,2026-10-03,P05,BOM05,Day,Murugan K,300,288,12,1.2,96.0,Normal breakage,6116.73,21.24,Passed,17.7
+PB-00344,2026-10-03,P05,BOM05,Day,Murugan K,300,287,13,1.3,95.67,Normal frying loss,6048.04,21.07,Passed,16.3
+PB-00345,2026-10-03,P06,BOM06,Day,Murugan K,200,190,10,2.0,95.0,Normal breakage,5826.23,30.66,Passed,18.9
+PB-00346,2026-10-03,P06,BOM06,Day,Murugan K,200,196,4,0.8,98.0,Normal breakage,5758.24,29.38,Passed,18.6
+PB-00347,2026-10-03,P02,BOM02,Day,Murugan K,100,96,4,2.0,96.0,Normal breakage,4755.77,49.54,Passed,17.4
+PB-00348,2026-10-05,P07,BOM07,Night,Murugan K,160,159,1,0.25,99.38,Normal breakage,10960.43,68.93,Passed,15.5
+PB-00349,2026-10-05,P07,BOM07,Day,Murugan K,160,158,2,0.5,98.75,Normal breakage,10841.92,68.62,Passed,17.6
+PB-00350,2026-10-05,P01,BOM01,Day,Murugan K,200,196,4,0.8,98.0,Normal breakage,3872.01,19.76,Passed,16.7
+PB-00351,2026-10-05,P01,BOM01,Night,Murugan K,200,191,9,1.8,95.5,Sealing rejects,3894.69,20.39,Passed,14.6
+PB-00352,2026-10-05,P05,BOM05,Night,Murugan K,300,290,10,1.0,96.67,Normal breakage,6025.5,20.78,Passed,17.3
+PB-00353,2026-10-05,P03,BOM03,Day,Murugan K,240,208,32,6.4,86.67,Dough moisture high - breakage,6883.33,33.09,Passed,17.5
+PB-00354,2026-10-05,P04,BOM04,Day,Murugan K,100,96,4,2.0,96.0,Normal frying loss,7134.44,74.32,Passed,17.2
+PB-00355,2026-10-06,P05,BOM05,Day,Murugan K,300,290,10,1.0,96.67,Under-weight packets rejected,6051.78,20.87,Passed,15.6
+PB-00356,2026-10-06,P05,BOM05,Night,Murugan K,300,294,6,0.6,98.0,Normal breakage,6069.07,20.64,Passed,15.4
+PB-00357,2026-10-06,P08,BOM08,Day,Murugan K,160,156,4,1.0,97.5,Sealing rejects,8632.18,55.33,Passed,16.7
+PB-00358,2026-10-06,P08,BOM08,Night,Murugan K,160,153,7,1.75,95.62,Sealing rejects,8692.38,56.81,Passed,14.8
+PB-00359,2026-10-06,P02,BOM02,Day,Murugan K,100,97,3,1.5,97.0,Normal frying loss,4657.98,48.02,Passed,19.4
+PB-00360,2026-10-06,P02,BOM02,Day,Murugan K,100,98,2,1.0,98.0,Normal breakage,4664.37,47.6,Passed,19.0
+PB-00361,2026-10-06,P04,BOM04,Day,Murugan K,100,95,5,2.5,95.0,Normal breakage,7043.53,74.14,Passed,16.0
+PB-00362,2026-10-07,P07,BOM07,Day,Murugan K,160,158,2,0.5,98.75,Normal breakage,10958.21,69.36,Passed,14.6
+PB-00363,2026-10-07,P07,BOM07,Day,Murugan K,160,158,2,0.5,98.75,Normal frying loss,10824.67,68.51,Passed,15.5
+PB-00364,2026-10-07,P01,BOM01,Day,Murugan K,200,190,10,2.0,95.0,Under-weight packets rejected,3951.09,20.8,Passed,14.8
+PB-00365,2026-10-07,P01,BOM01,Day,Murugan K,200,193,7,1.4,96.5,Sealing rejects,3883.31,20.12,Passed,18.3
+PB-00366,2026-10-07,P06,BOM06,Day,Murugan K,200,193,7,1.4,96.5,Normal breakage,5767.39,29.88,Passed,19.0
+PB-00367,2026-10-07,P06,BOM06,Day,Murugan K,200,191,9,1.8,95.5,Normal breakage,5852.02,30.64,Passed,19.8
+PB-00368,2026-10-07,P03,BOM03,Night,Murugan K,240,230,10,2.0,95.83,Under-weight packets rejected,6980.16,30.35,Passed,14.8
+PB-00369,2026-10-08,P01,BOM01,Day,Murugan K,200,196,4,0.8,98.0,Normal breakage,3913.5,19.97,Passed,16.8
+PB-00370,2026-10-08,P05,BOM05,Night,Murugan K,300,286,14,1.4,95.33,Normal breakage,6059.6,21.19,Passed,17.2
+PB-00371,2026-10-08,P08,BOM08,Night,Murugan K,160,151,9,2.25,94.38,Normal breakage,8618.73,57.08,Passed,19.9
+PB-00372,2026-10-08,P02,BOM02,Day,Murugan K,100,98,2,1.0,98.0,Normal breakage,4661.25,47.56,Passed,17.4
+PB-00373,2026-10-08,P04,BOM04,Day,Murugan K,100,94,6,3.0,94.0,Under-weight packets rejected,7042.58,74.92,Passed,16.5
+PB-00374,2026-10-08,P07,BOM07,Night,Murugan K,160,152,8,2.0,95.0,Normal breakage,10793.88,71.01,Passed,18.8
+PB-00375,2026-10-09,P03,BOM03,Day,Murugan K,240,232,8,1.6,96.67,Normal breakage,6967.56,30.03,Passed,17.4
+PB-00376,2026-10-09,P02,BOM02,Day,Murugan K,100,98,2,1.0,98.0,Normal breakage,4665.24,47.6,Passed,19.7
+PB-00377,2026-10-09,P01,BOM01,Day,Murugan K,200,195,5,1.0,97.5,Sealing rejects,3941.92,20.21,Passed,17.9
+PB-00378,2026-10-09,P04,BOM04,Day,Murugan K,100,95,5,2.5,95.0,Normal breakage,7118.22,74.93,Passed,19.6
+PB-00379,2026-10-09,P05,BOM05,Day,Murugan K,300,297,3,0.3,99.0,Sealing rejects,6061.76,20.41,Passed,17.6
+PB-00380,2026-10-10,P02,BOM02,Day,Murugan K,100,98,2,1.0,98.0,Normal breakage,4634.44,47.29,Passed,15.8
+PB-00381,2026-10-10,P02,BOM02,Day,Murugan K,100,96,4,2.0,96.0,Under-weight packets rejected,4630.88,48.24,Passed,19.0
+PB-00382,2026-10-10,P03,BOM03,Day,Murugan K,240,232,8,1.6,96.67,Under-weight packets rejected,6924.51,29.85,Passed,18.6
+PB-00383,2026-10-10,P03,BOM03,Day,Murugan K,240,238,2,0.4,99.17,Normal breakage,6955.27,29.22,Passed,18.0
+PB-00384,2026-10-10,P04,BOM04,Day,Murugan K,100,95,5,2.5,95.0,Normal breakage,7100.87,74.75,Passed,15.8
+PB-00385,2026-10-10,P04,BOM04,Night,Murugan K,100,94,6,3.0,94.0,Sealing rejects,7086.78,75.39,Passed,16.4
+PB-00386,2026-10-10,P05,BOM05,Day,Murugan K,300,287,13,1.3,95.67,Normal breakage,5985.51,20.86,Passed,18.6
+PB-00387,2026-10-12,P07,BOM07,Day,Murugan K,160,153,7,1.75,95.62,Under-weight packets rejected,10715.09,70.03,Passed,16.8
+PB-00388,2026-10-12,P07,BOM07,Night,Murugan K,160,139,21,5.25,86.88,"Oil over-heated, burnt batch",10790.18,77.63,Passed,16.9
+PB-00389,2026-10-12,P05,BOM05,Night,Murugan K,300,289,11,1.1,96.33,Normal breakage,6034.1,20.88,Passed,17.5
+PB-00390,2026-10-12,P05,BOM05,Night,Murugan K,300,298,2,0.2,99.33,Under-weight packets rejected,6048.7,20.3,Passed,14.8
+PB-00391,2026-10-12,P01,BOM01,Night,Murugan K,200,189,11,2.2,94.5,Normal breakage,3922.57,20.75,Passed,19.9
+PB-00392,2026-10-12,P01,BOM01,Night,Murugan K,200,194,6,1.2,97.0,Normal frying loss,3875.58,19.98,Passed,19.8
+PB-00393,2026-10-12,P08,BOM08,Day,Murugan K,160,154,6,1.5,96.25,Under-weight packets rejected,8531.76,55.4,Passed,19.5
+PB-00394,2026-10-13,P08,BOM08,Day,Murugan K,160,158,2,0.5,98.75,Normal frying loss,8444.26,53.44,Passed,16.2
+PB-00395,2026-10-13,P08,BOM08,Day,Murugan K,160,157,3,0.75,98.12,Sealing rejects,8584.63,54.68,Passed,19.8
+PB-00396,2026-10-13,P03,BOM03,Night,Murugan K,240,231,9,1.8,96.25,Normal breakage,6820.26,29.52,Passed,15.6
+PB-00397,2026-10-13,P03,BOM03,Day,Murugan K,240,235,5,1.0,97.92,Under-weight packets rejected,6933.96,29.51,Passed,14.6
+PB-00398,2026-10-13,P06,BOM06,Night,Murugan K,200,193,7,1.4,96.5,Normal breakage,5736.76,29.72,Passed,17.5
+PB-00399,2026-10-13,P06,BOM06,Day,Murugan K,200,192,8,1.6,96.0,Normal frying loss,5739.9,29.9,Passed,17.5
+PB-00400,2026-10-13,P02,BOM02,Night,Murugan K,100,97,3,1.5,97.0,Normal breakage,4720.06,48.66,Passed,16.9
+PB-00401,2026-10-14,P03,BOM03,Night,Murugan K,240,237,3,0.6,98.75,Sealing rejects,6966.31,29.39,Passed,20.0
+PB-00402,2026-10-14,P03,BOM03,Day,Murugan K,240,234,6,1.2,97.5,Normal breakage,6883.07,29.41,Passed,17.2
+PB-00403,2026-10-14,P07,BOM07,Day,Murugan K,160,139,21,5.25,86.88,"Oil over-heated, burnt batch",10731.27,77.2,Passed,15.4
+PB-00404,2026-10-14,P07,BOM07,Day,Murugan K,160,156,4,1.0,97.5,Sealing rejects,10656.42,68.31,Passed,19.4
+PB-00405,2026-10-14,P01,BOM01,Day,Murugan K,200,193,7,1.4,96.5,Normal breakage,3902.73,20.22,Passed,17.2
+PB-00406,2026-10-14,P01,BOM01,Day,Murugan K,200,192,8,1.6,96.0,Normal breakage,3892.53,20.27,Passed,19.6
+PB-00407,2026-10-14,P02,BOM02,Night,Murugan K,100,96,4,2.0,96.0,Under-weight packets rejected,4635.88,48.29,Passed,19.1
+PB-00408,2026-10-15,P05,BOM05,Day,Murugan K,300,286,14,1.4,95.33,Under-weight packets rejected,6081.26,21.26,Passed,18.5
+PB-00409,2026-10-15,P05,BOM05,Night,Murugan K,300,294,6,0.6,98.0,Under-weight packets rejected,6091.06,20.72,Passed,14.6
+PB-00410,2026-10-15,P07,BOM07,Day,Murugan K,160,136,24,6.0,85.0,"Oil over-heated, burnt batch",10695.58,78.64,Passed,19.9
+PB-00411,2026-10-15,P07,BOM07,Night,Murugan K,160,155,5,1.25,96.88,Normal breakage,10787.21,69.59,Passed,15.1
+PB-00412,2026-10-15,P01,BOM01,Day,Murugan K,200,190,10,2.0,95.0,Normal frying loss,3941.52,20.74,Passed,17.2
+PB-00413,2026-10-15,P01,BOM01,Day,Murugan K,200,195,5,1.0,97.5,Sealing rejects,3908.06,20.04,Passed,16.2
+PB-00414,2026-10-15,P03,BOM03,Day,Murugan K,240,236,4,0.8,98.33,Normal breakage,6863.21,29.08,Passed,19.8
+PB-00415,2026-10-16,P06,BOM06,Day,Murugan K,200,189,11,2.2,94.5,Normal breakage,5776.16,30.56,Passed,14.1
+PB-00416,2026-10-16,P06,BOM06,Night,Murugan K,200,189,11,2.2,94.5,Sealing rejects,5700.24,30.16,Passed,14.5
+PB-00417,2026-10-16,P05,BOM05,Day,Murugan K,300,287,13,1.3,95.67,Normal breakage,6050.85,21.08,Passed,14.6
+PB-00418,2026-10-16,P05,BOM05,Day,Murugan K,300,289,11,1.1,96.33,Normal breakage,6166.29,21.34,Passed,17.3
+PB-00419,2026-10-16,P04,BOM04,Day,Murugan K,100,94,6,3.0,94.0,Normal breakage,7081.0,75.33,Passed,19.1
+PB-00420,2026-10-16,P04,BOM04,Night,Murugan K,100,98,2,1.0,98.0,Under-weight packets rejected,7086.14,72.31,Passed,15.6
+PB-00421,2026-10-16,P01,BOM01,Day,Murugan K,200,190,10,2.0,95.0,Sealing rejects,3894.16,20.5,Passed,14.5
+PB-00422,2026-10-17,P03,BOM03,Day,Murugan K,240,229,11,2.2,95.42,Normal breakage,6951.62,30.36,Passed,18.6
+PB-00423,2026-10-17,P03,BOM03,Night,Murugan K,240,232,8,1.6,96.67,Normal breakage,6852.71,29.54,Passed,18.2
+PB-00424,2026-10-17,P05,BOM05,Day,Murugan K,300,292,8,0.8,97.33,Normal frying loss,6023.66,20.63,Passed,17.2
+PB-00425,2026-10-17,P05,BOM05,Day,Murugan K,300,294,6,0.6,98.0,Sealing rejects,5991.23,20.38,Passed,17.1
+PB-00426,2026-10-17,P07,BOM07,Day,Murugan K,160,153,7,1.75,95.62,Normal frying loss,10654.73,69.64,Passed,17.0
+PB-00427,2026-10-17,P07,BOM07,Night,Murugan K,160,152,8,2.0,95.0,Normal breakage,10618.04,69.86,Passed,18.9
+PB-00428,2026-10-17,P01,BOM01,Night,Murugan K,200,188,12,2.4,94.0,Normal breakage,3959.95,21.06,Passed,15.5
+PB-00429,2026-10-19,P01,BOM01,Night,Murugan K,200,195,5,1.0,97.5,Under-weight packets rejected,3856.46,19.78,Passed,18.0
+PB-00430,2026-10-19,P01,BOM01,Day,Murugan K,200,190,10,2.0,95.0,Under-weight packets rejected,3898.78,20.52,Passed,16.8
+PB-00431,2026-10-19,P05,BOM05,Day,Murugan K,300,296,4,0.4,98.67,Normal frying loss,6078.14,20.53,Passed,18.7
+PB-00432,2026-10-19,P05,BOM05,Day,Murugan K,300,285,15,1.5,95.0,Normal breakage,5965.75,20.93,Passed,15.8
+PB-00433,2026-10-19,P03,BOM03,Day,Murugan K,240,227,13,2.6,94.58,Normal breakage,6897.33,30.38,Passed,16.5
+PB-00434,2026-10-19,P03,BOM03,Day,Murugan K,240,234,6,1.2,97.5,Normal breakage,6891.5,29.45,Passed,14.6
+PB-00435,2026-10-19,P06,BOM06,Day,Murugan K,200,198,2,0.4,99.0,Normal breakage,5762.41,29.1,Passed,17.5
+PB-00436,2026-10-20,P01,BOM01,Day,Murugan K,200,196,4,0.8,98.0,Under-weight packets rejected,3843.05,19.61,Passed,19.2
+PB-00437,2026-10-20,P01,BOM01,Night,Murugan K,200,196,4,0.8,98.0,Under-weight packets rejected,3854.71,19.67,Passed,14.9
+PB-00438,2026-10-20,P05,BOM05,Day,Murugan K,300,282,18,1.8,94.0,Under-weight packets rejected,6048.33,21.45,Passed,15.6
+PB-00439,2026-10-20,P05,BOM05,Day,Murugan K,300,292,8,0.8,97.33,Under-weight packets rejected,6035.4,20.67,Passed,16.6
+PB-00440,2026-10-20,P03,BOM03,Day,Murugan K,240,232,8,1.6,96.67,Under-weight packets rejected,6892.93,29.71,Passed,16.5
+PB-00441,2026-10-20,P03,BOM03,Day,Murugan K,240,235,5,1.0,97.92,Normal frying loss,6847.9,29.14,Passed,16.2
+PB-00442,2026-10-20,P04,BOM04,Day,Murugan K,100,99,1,0.5,99.0,Under-weight packets rejected,7032.09,71.03,Passed,17.3
+PB-00443,2026-10-21,P01,BOM01,Day,Murugan K,200,196,4,0.8,98.0,Normal breakage,3921.66,20.01,Passed,15.4
+PB-00444,2026-10-21,P01,BOM01,Day,Murugan K,200,190,10,2.0,95.0,Normal breakage,3899.24,20.52,Passed,19.7
+PB-00445,2026-10-21,P06,BOM06,Night,Murugan K,200,191,9,1.8,95.5,Normal breakage,5695.58,29.82,Passed,18.3
+PB-00446,2026-10-21,P06,BOM06,Night,Murugan K,200,191,9,1.8,95.5,Normal breakage,5687.86,29.78,Passed,19.3
+PB-00447,2026-10-21,P07,BOM07,Night,Murugan K,160,155,5,1.25,96.88,Normal breakage,10716.5,69.14,Passed,16.2
+PB-00448,2026-10-21,P07,BOM07,Day,Murugan K,160,153,7,1.75,95.62,Normal frying loss,10807.82,70.64,Passed,16.7
+PB-00449,2026-10-21,P03,BOM03,Night,Murugan K,240,228,12,2.4,95.0,Sealing rejects,6925.57,30.38,Passed,18.5
+PB-00450,2026-10-22,P05,BOM05,Day,Murugan K,300,294,6,0.6,98.0,Normal frying loss,6135.46,20.87,Passed,15.4
+PB-00451,2026-10-22,P05,BOM05,Day,Murugan K,300,295,5,0.5,98.33,Under-weight packets rejected,6052.34,20.52,Passed,19.5
+PB-00452,2026-10-22,P04,BOM04,Day,Murugan K,100,83,17,8.5,83.0,Power cut during frying,7018.39,84.56,Passed,19.0
+PB-00453,2026-10-22,P04,BOM04,Day,Murugan K,100,96,4,2.0,96.0,Normal breakage,6982.4,72.73,Passed,17.7
+PB-00454,2026-10-22,P03,BOM03,Day,Murugan K,240,236,4,0.8,98.33,Sealing rejects,6947.09,29.44,Passed,16.5
+PB-00455,2026-10-22,P03,BOM03,Day,Murugan K,240,228,12,2.4,95.0,Normal breakage,6943.33,30.45,Passed,15.5
+PB-00456,2026-10-22,P08,BOM08,Day,Murugan K,160,154,6,1.5,96.25,Normal breakage,8488.91,55.12,Passed,17.3
+PB-00457,2026-10-23,P05,BOM05,Night,Murugan K,300,291,9,0.9,97.0,Normal frying loss,6036.0,20.74,Passed,17.6
+PB-00458,2026-10-23,P05,BOM05,Day,Murugan K,300,283,17,1.7,94.33,Normal frying loss,5937.1,20.98,Passed,19.6
+PB-00459,2026-10-23,P01,BOM01,Day,Murugan K,200,190,10,2.0,95.0,Normal breakage,3917.21,20.62,Passed,19.0
+PB-00460,2026-10-23,P01,BOM01,Night,Murugan K,200,197,3,0.6,98.5,Normal breakage,3878.32,19.69,Passed,15.8
+PB-00461,2026-10-23,P03,BOM03,Night,Murugan K,240,234,6,1.2,97.5,Normal breakage,6870.89,29.36,Passed,18.7
+PB-00462,2026-10-23,P03,BOM03,Day,Murugan K,240,227,13,2.6,94.58,Sealing rejects,6893.58,30.37,Passed,15.5
+PB-00463,2026-10-23,P06,BOM06,Night,Murugan K,200,198,2,0.4,99.0,Under-weight packets rejected,5850.73,29.55,Passed,17.5
+PB-00464,2026-10-24,P04,BOM04,Night,Murugan K,100,94,6,3.0,94.0,Under-weight packets rejected,7017.32,74.65,Passed,18.6
+PB-00465,2026-10-24,P04,BOM04,Day,Murugan K,100,85,15,7.5,85.0,"Oil over-heated, burnt batch",7012.05,82.49,Passed,14.8
+PB-00466,2026-10-24,P02,BOM02,Day,Murugan K,100,95,5,2.5,95.0,Normal breakage,4599.78,48.42,Passed,15.1
+PB-00467,2026-10-24,P02,BOM02,Night,Murugan K,100,94,6,3.0,94.0,Under-weight packets rejected,4621.38,49.16,Passed,18.8
+PB-00468,2026-10-24,P06,BOM06,Night,Murugan K,200,198,2,0.4,99.0,Normal breakage,5711.83,28.85,Passed,17.5
+PB-00469,2026-10-24,P06,BOM06,Day,Murugan K,200,189,11,2.2,94.5,Normal breakage,5730.45,30.32,Passed,14.4
+PB-00470,2026-10-24,P05,BOM05,Day,Murugan K,300,254,46,4.6,84.67,"Oil over-heated, burnt batch",6040.0,23.78,Passed,16.6
+PB-00471,2026-10-26,P05,BOM05,Day,Murugan K,300,255,45,4.5,85.0,Sealing machine fault - pouch leakage,5873.9,23.03,Passed,19.6
+PB-00472,2026-10-26,P05,BOM05,Night,Murugan K,300,295,5,0.5,98.33,Normal frying loss,5993.28,20.32,Passed,19.5
+PB-00473,2026-10-26,P03,BOM03,Day,Murugan K,240,196,44,8.8,81.67,Power cut during frying,6835.53,34.88,Passed,19.4
+PB-00474,2026-10-26,P03,BOM03,Night,Murugan K,240,236,4,0.8,98.33,Normal breakage,6862.67,29.08,Passed,18.7
+PB-00475,2026-10-26,P04,BOM04,Day,Murugan K,100,99,1,0.5,99.0,Normal breakage,6977.11,70.48,Passed,17.9
+PB-00476,2026-10-26,P04,BOM04,Night,Murugan K,100,94,6,3.0,94.0,Normal breakage,7092.09,75.45,Passed,19.3
+PB-00477,2026-10-26,P02,BOM02,Night,Murugan K,100,95,5,2.5,95.0,Normal breakage,4694.8,49.42,Passed,16.9
+PB-00478,2026-10-27,P06,BOM06,Night,Murugan K,200,195,5,1.0,97.5,Under-weight packets rejected,5706.33,29.26,Passed,15.3
+PB-00479,2026-10-27,P06,BOM06,Night,Murugan K,200,191,9,1.8,95.5,Sealing rejects,5687.72,29.78,Passed,15.2
+PB-00480,2026-10-27,P01,BOM01,Day,Murugan K,200,196,4,0.8,98.0,Normal breakage,3848.75,19.64,Passed,17.9
+PB-00481,2026-10-27,P01,BOM01,Night,Murugan K,200,198,2,0.4,99.0,Normal breakage,3879.58,19.59,Passed,18.1
+PB-00482,2026-10-27,P08,BOM08,Day,Murugan K,160,150,10,2.5,93.75,Normal breakage,8476.88,56.51,Passed,14.7
+PB-00483,2026-10-27,P08,BOM08,Day,Murugan K,160,156,4,1.0,97.5,Normal breakage,8583.06,55.02,Passed,16.1
+PB-00484,2026-10-27,P03,BOM03,Day,Murugan K,240,226,14,2.8,94.17,Normal breakage,6908.18,30.57,Passed,14.9
+PB-00485,2026-10-28,P07,BOM07,Night,Murugan K,160,152,8,2.0,95.0,Normal frying loss,10746.99,70.7,Passed,14.7
+PB-00486,2026-10-28,P07,BOM07,Day,Murugan K,160,156,4,1.0,97.5,Normal breakage,10642.27,68.22,Passed,15.7
+PB-00487,2026-10-28,P05,BOM05,Night,Murugan K,300,289,11,1.1,96.33,Normal breakage,5835.63,20.19,Passed,17.9
+PB-00488,2026-10-28,P05,BOM05,Day,Murugan K,300,296,4,0.4,98.67,Normal breakage,5882.85,19.87,Passed,16.3
+PB-00489,2026-10-28,P01,BOM01,Day,Murugan K,200,188,12,2.4,94.0,Normal breakage,3878.06,20.63,Passed,16.8
+PB-00490,2026-10-28,P01,BOM01,Day,Murugan K,200,197,3,0.6,98.5,Normal breakage,3886.66,19.73,Passed,15.7
+PB-00491,2026-10-28,P03,BOM03,Day,Murugan K,240,229,11,2.2,95.42,Under-weight packets rejected,6929.23,30.26,Passed,15.6
+PB-00492,2026-10-29,P01,BOM01,Night,Murugan K,200,189,11,2.2,94.5,Normal frying loss,3816.55,20.19,Passed,18.3
+PB-00493,2026-10-29,P01,BOM01,Day,Murugan K,200,191,9,1.8,95.5,Under-weight packets rejected,3904.2,20.44,Passed,19.0
+PB-00494,2026-10-29,P05,BOM05,Day,Murugan K,300,287,13,1.3,95.67,Sealing rejects,5966.78,20.79,Passed,19.6
+PB-00495,2026-10-29,P05,BOM05,Day,Murugan K,300,291,9,0.9,97.0,Normal frying loss,6014.48,20.67,Passed,19.4
+PB-00496,2026-10-29,P07,BOM07,Day,Murugan K,160,155,5,1.25,96.88,Normal frying loss,10874.73,70.16,Passed,14.3
+PB-00497,2026-10-29,P07,BOM07,Day,Murugan K,160,155,5,1.25,96.88,Normal breakage,10839.03,69.93,Passed,17.2
+PB-00498,2026-10-29,P03,BOM03,Night,Murugan K,240,227,13,2.6,94.58,Normal breakage,6871.27,30.27,Passed,17.8
+PB-00499,2026-10-30,P01,BOM01,Day,Murugan K,200,196,4,0.8,98.0,Under-weight packets rejected,3895.02,19.87,Passed,15.0
+PB-00500,2026-10-30,P01,BOM01,Day,Murugan K,200,190,10,2.0,95.0,Normal breakage,3856.7,20.3,Passed,14.5
+PB-00501,2026-10-30,P03,BOM03,Day,Murugan K,240,226,14,2.8,94.17,Under-weight packets rejected,7034.24,31.12,Passed,18.3
+PB-00502,2026-10-30,P03,BOM03,Night,Murugan K,240,236,4,0.8,98.33,Normal breakage,6892.14,29.2,Passed,17.5
+PB-00503,2026-10-30,P02,BOM02,Night,Murugan K,100,97,3,1.5,97.0,Sealing rejects,4689.3,48.34,Passed,15.1
+PB-00504,2026-10-30,P02,BOM02,Day,Murugan K,100,97,3,1.5,97.0,Normal breakage,4676.86,48.22,Passed,18.1
+PB-00505,2026-10-30,P04,BOM04,Day,Murugan K,100,95,5,2.5,95.0,Normal frying loss,7110.45,74.85,Passed,16.4
+PB-00506,2026-10-31,P06,BOM06,Day,Murugan K,200,192,8,1.6,96.0,Normal breakage,5654.48,29.45,Passed,17.9
+PB-00507,2026-10-31,P06,BOM06,Night,Murugan K,200,173,27,5.4,86.5,Dough moisture high - breakage,5662.18,32.73,Passed,17.5
+PB-00508,2026-10-31,P05,BOM05,Night,Murugan K,300,295,5,0.5,98.33,Under-weight packets rejected,5867.4,19.89,Passed,18.2
+PB-00509,2026-10-31,P05,BOM05,Night,Murugan K,300,291,9,0.9,97.0,Sealing rejects,5970.35,20.52,Passed,18.5
+PB-00510,2026-10-31,P01,BOM01,Day,Murugan K,200,196,4,0.8,98.0,Sealing rejects,3913.08,19.96,Passed,17.8
+PB-00511,2026-10-31,P01,BOM01,Day,Murugan K,200,194,6,1.2,97.0,Normal breakage,3844.67,19.82,Passed,19.3
+PB-00512,2026-10-31,P04,BOM04,Night,Murugan K,100,94,6,3.0,94.0,Sealing rejects,7045.18,74.95,Passed,14.1

@@ -1,0 +1,17 @@
+rm_id,rm_name,category,uom,std_rate,gst_rate,hsn_code,default_supplier_id,reorder_level,reorder_qty,lead_time_days
+RM01,Rice Flour,Raw Material,kg,38.0,5,1102,V01,400,1500,2
+RM02,Besan (Gram Flour),Raw Material,kg,85.0,5,1106,V01,300,1000,2
+RM03,Refined Sunflower Oil,Raw Material,litre,140.0,5,1512,V02,300,1200,2
+RM04,Salt & Spice Mix,Raw Material,kg,220.0,5,0910,V03,25,100,3
+RM05,Potato (raw),Raw Material,kg,28.0,0,0701,V04,400,1200,1
+RM06,Raw Banana (Nendran),Raw Material,kg,30.0,0,0803,V04,300,1000,1
+RM07,Sugar,Raw Material,kg,44.0,5,1701,V05,200,800,3
+RM08,Ghee,Raw Material,kg,620.0,5,0405,V05,80,300,3
+RM09,Peanuts,Raw Material,kg,120.0,5,1202,V05,80,300,3
+RM10,Chilli Powder,Raw Material,kg,260.0,5,0904,V03,10,40,3
+RM11,Printed Pouch 200 g,Packing Material,pcs,1.8,18,3923,V06,4000,15000,5
+RM12,Printed Pouch 500 g,Packing Material,pcs,3.2,18,3923,V06,1500,5000,5
+RM13,Printed Pouch 100 g,Packing Material,pcs,1.2,18,3923,V06,2500,10000,5
+RM14,Sweet Box 250 g,Packing Material,pcs,6.5,18,4819,V06,800,3000,5
+RM15,Master Carton (5-ply),Packing Material,pcs,22.0,18,4819,V07,300,1200,4
+RM16,Fried Gram (Pottukadalai),Raw Material,kg,110.0,5,0713,V01,60,250,2

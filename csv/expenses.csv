@@ -1,0 +1,28 @@
+expense_id,expense_date,month,category,cost_type,paid_to,amount,gst_rate,gst_amount,payment_mode
+EXP-001,2026-08-30,2026-08,Factory wages,Manufacturing overhead,Payroll,170080.24,0,0.0,Bank
+EXP-002,2026-08-30,2026-08,Supervisor salary,Manufacturing overhead,Payroll,34726.65,0,0.0,Bank
+EXP-003,2026-08-30,2026-08,Electricity,Manufacturing overhead,TANGEDCO,29942.99,0,0.0,Bank
+EXP-004,2026-08-30,2026-08,LPG / Fuel for fryers,Manufacturing overhead,Indane Commercial LPG,42966.13,5,2148.31,Bank
+EXP-005,2026-08-30,2026-08,Factory rent,Manufacturing overhead,Landlord,29453.27,18,5301.59,Bank
+EXP-006,2026-08-30,2026-08,Machine maintenance,Manufacturing overhead,Local technician,8970.95,18,1614.77,Bank
+EXP-007,2026-08-30,2026-08,Transport / Diesel,Selling & admin,Fuel station,31142.95,0,0.0,Bank
+EXP-008,2026-08-30,2026-08,Office & admin,Selling & admin,Various,12571.72,18,2262.91,Bank
+EXP-009,2026-08-30,2026-08,Salesman commission,Selling & admin,Salesmen,30803.27,0,0.0,Bank
+EXP-010,2026-09-28,2026-09,Factory wages,Manufacturing overhead,Payroll,186656.04,0,0.0,Bank
+EXP-011,2026-09-28,2026-09,Supervisor salary,Manufacturing overhead,Payroll,36629.66,0,0.0,Bank
+EXP-012,2026-09-28,2026-09,Electricity,Manufacturing overhead,TANGEDCO,31155.54,0,0.0,Bank
+EXP-013,2026-09-28,2026-09,LPG / Fuel for fryers,Manufacturing overhead,Indane Commercial LPG,46013.12,5,2300.66,Bank
+EXP-014,2026-09-28,2026-09,Factory rent,Manufacturing overhead,Landlord,32546.41,18,5858.35,Bank
+EXP-015,2026-09-28,2026-09,Machine maintenance,Manufacturing overhead,Local technician,9532.5,18,1715.85,Bank
+EXP-016,2026-09-28,2026-09,Transport / Diesel,Selling & admin,Fuel station,33789.87,0,0.0,Bank
+EXP-017,2026-09-28,2026-09,Office & admin,Selling & admin,Various,13252.88,18,2385.52,Bank
+EXP-018,2026-09-28,2026-09,Salesman commission,Selling & admin,Salesmen,41002.75,0,0.0,Bank
+EXP-019,2026-10-28,2026-10,Factory wages,Manufacturing overhead,Payroll,211502.67,0,0.0,Bank
+EXP-020,2026-10-28,2026-10,Supervisor salary,Manufacturing overhead,Payroll,44094.78,0,0.0,Bank
+EXP-021,2026-10-28,2026-10,Electricity,Manufacturing overhead,TANGEDCO,34610.72,0,0.0,Bank
+EXP-022,2026-10-28,2026-10,LPG / Fuel for fryers,Manufacturing overhead,Indane Commercial LPG,53116.13,5,2655.81,Bank
+EXP-023,2026-10-28,2026-10,Factory rent,Manufacturing overhead,Landlord,36727.56,18,6610.96,Bank
+EXP-024,2026-10-28,2026-10,Machine maintenance,Manufacturing overhead,Local technician,10735.88,18,1932.46,Bank
+EXP-025,2026-10-28,2026-10,Transport / Diesel,Selling & admin,Fuel station,39980.16,0,0.0,Bank
+EXP-026,2026-10-28,2026-10,Office & admin,Selling & admin,Various,14896.74,18,2681.41,Bank
+EXP-027,2026-10-28,2026-10,Salesman commission,Selling & admin,Salesmen,43420.06,0,0.0,Bank

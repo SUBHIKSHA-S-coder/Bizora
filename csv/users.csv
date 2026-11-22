@@ -1,0 +1,10 @@
+user_id,username,full_name,role,is_active
+U01,admin,Lakshmi R,Admin,1
+U02,prod.mgr,Murugan K,Production Manager,1
+U03,stores,Selvi P,Store Keeper,1
+U04,accounts,Ramesh V,Accountant,1
+U05,auditor,CA Priya S,Auditor (read-only),1
+U06,sm.arun,Arun Kumar,Salesman,1
+U07,sm.bala,Balaji M,Salesman,1
+U08,sm.karthik,Karthik S,Salesman,1
+U09,sm.dinesh,Dinesh R,Salesman,1
