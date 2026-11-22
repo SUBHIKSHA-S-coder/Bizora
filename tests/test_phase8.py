@@ -431,7 +431,7 @@ class LiveData(Chat, Scenario):
         t = self.text(self.ask("how much does Bharath Super Market owe"))
         self.assertIn("owes nothing", t)
         self.login("sm.arun")
-        self.assertIn("in your territory", self.text(self.ask("sales today")))
+        self.assertIn("your territory", self.text(self.ask("sales today")))
 
 
 if __name__ == "__main__":

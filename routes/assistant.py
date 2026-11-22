@@ -1,7 +1,7 @@
 """BIZORA AI Business Assistant - chat screen, question API and the assistant's query log."""
 import json
 from flask import Blueprint, render_template, request, jsonify, g, abort, current_app
-from services import security, assistant as A, permissions as P
+from services import security, assistant as A, permissions as P, llm
 from services.db import read_only, business_write, open_assistant
 
 bp = Blueprint("assistant", __name__)
@@ -33,11 +33,16 @@ def ask():
         return jsonify(error="Type a question first."), 400
     if len(question) > 500:
         return jsonify(error="Please keep questions under 500 characters."), 400
+    context = A.last_context(read_only(), g.user["user_id"], data.get("conversation_id"))
     con = open_assistant(current_app.config["DATABASE"])
     try:
-        outcome, resp = A.answer(con, g.user, question)
+        outcome, resp = A.answer(con, g.user, question, context=context)
     finally:
         con.close()
+    if outcome == "answered" and resp.get("kind") == "data":
+        summary = llm.summarise(question, resp)            # None unless BIZORA_LLM=anthropic is switched on
+        if summary:
+            resp["ai_summary"] = summary
     conv_id, msg_id = A.save(business_write(), g.user, data.get("conversation_id"), question, outcome, resp)
     return jsonify(conversation_id=conv_id, message_id=msg_id, question=question, outcome=outcome, response=resp)
 

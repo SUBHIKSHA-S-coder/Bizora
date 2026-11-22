@@ -256,3 +256,26 @@ a:hover { text-decoration: underline; }
 .ask { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line); background: #fff; }
 .ask .form-control { border-radius: 999px; padding: 9px 16px; }
 .ask .btn { border-radius: 999px; padding: 0 18px; }
+
+/* Phase 9 - facts / predictions / recommendations, charts, voice */
+.sec-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin: 2px 0 6px; display: flex; align-items: center; gap: 4px; }
+.sec-label.fact { color: #1f6b45; } .sec-label.pred { color: #8a5a14; } .sec-label.rec { color: #1f3a5f; }
+.ans-pred { margin-top: 10px; background: #fff6e8; border: 1px dashed #e8a85a; border-radius: 9px; padding: 8px 12px; font-size: 13px; }
+.ans-pred ul { margin: 0; padding-left: 18px; } .ans-pred .basis { font-size: 11.5px; color: #8a6a3a; margin-top: 4px; }
+.ans-recs { background: #eef3f9 !important; border-color: #cbd8e8 !important; }
+.ans-chart { margin: 10px 0 4px; min-width: 320px; }
+.minichart { margin: 0; } .minichart figcaption { font-size: 12px; font-weight: 600; color: #3a4b61; margin-bottom: 4px; }
+.minichart .legend { display: flex; gap: 14px; font-size: 11.5px; color: #5b6b7f; margin-top: 2px; }
+.minichart .legend .k::before { content: ""; display: inline-block; width: 14px; height: 3px; background: #1f3a5f; margin-right: 5px; vertical-align: middle; }
+.minichart .legend .k.f::before { background: repeating-linear-gradient(90deg, #e8862a 0 5px, transparent 5px 8px); }
+.minichart .legend .k.g::before { background: #9aa7b6; } .minichart .legend .k.b::before { height: 9px; background: rgba(232,134,42,.25); }
+.msg.bot .bubble { max-width: min(900px, 100%); }
+.ask .voice-lang { max-width: 105px; border-radius: 999px; }
+.ask .mic { border-radius: 999px; } .ask .mic.listening { background: #c0392b; color: #fff; border-color: #c0392b; animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(192,57,43,.18); } }
+.fc-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.fc-tabs a { border: 1px solid #d6dde7; border-radius: 999px; padding: 4px 12px; font-size: 12.5px; color: #24364f; text-decoration: none; background: #fff; }
+.fc-tabs a.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tbl tr.best td { background: #fff6e8; font-weight: 600; }
+.ans-ai { margin-top: 10px; border: 1px solid #d9d2f2; background: #f7f5ff; border-radius: 9px; padding: 8px 12px; font-size: 13px; }
+.ans-ai p { margin: 0; } .sec-label.ai { color: #5a46a8; }

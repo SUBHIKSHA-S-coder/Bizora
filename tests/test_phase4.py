@@ -433,7 +433,7 @@ class Integrity(Base):
                 "/audit/", "/audit/?month=2026-09", "/reports/", "/reports/customer_ageing?asof=2026-10-31", "/reports/rm_stock_variance",
                 "/reports/cost_sheet/export.xlsx", "/reports/gst_summary/export.pdf", "/reports/sales_register/export.csv",
                 "/audit/pack/2026-10.xlsx", f"/billing/pdf/{inv}", "/inventory/count", "/inventory/count?type=fg",
-                "/assistant/", "/assistant/?new=1", "/assistant/log"] + [f"/m/{m}" for m in P.MODULES]
+                "/assistant/", "/assistant/?new=1", "/assistant/log", "/forecast/", "/forecast/?product=P05"] + [f"/m/{m}" for m in P.MODULES]
 
     def test_get_requests_never_write(self):
         """Browsing every screen as every role changes nothing in any table except the sign-in log."""

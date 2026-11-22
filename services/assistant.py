@@ -18,7 +18,7 @@ from datetime import date, datetime, timedelta
 
 from flask import url_for
 
-from . import costing as C, nlp, permissions as P, transactions as T
+from . import costing as C, forecast as F, nlp, permissions as P, transactions as T
 from .formatting import inr, nice_date
 
 # ============================================================================== storage (new tables only)
@@ -84,6 +84,8 @@ class Ctx:
         self.con, self.user, self.role = con, user, user["role"]
         self.today = today or date.today()
         self.scope = user.get("salesman_id") if user["role"] in P.SCOPED_ROLES else None
+        self.city = None
+        self.products = []
         self.rows = 0
         self.tables = set()
 
@@ -101,8 +103,29 @@ class Ctx:
         return any(P.has(self.role, p) for p in perms)
 
     def cust_filter(self, alias="c"):
-        """SQL fragment + args limiting customers to a salesman's territory."""
-        return (f" AND {alias}.salesman_id = ?", [self.scope]) if self.scope else ("", [])
+        """SQL fragment + args: a salesman's territory, and a city when the user named one ('only Coimbatore customers')."""
+        frag, args = "", []
+        if self.scope:
+            frag += f" AND {alias}.salesman_id = ?"; args.append(self.scope)
+        if self.city:
+            frag += f" AND {alias}.city = ?"; args.append(self.city)
+        return frag, args
+
+    def prod_filter(self, alias="ii"):
+        if not self.products:
+            return "", []
+        return f" AND {alias}.product_id IN ({','.join('?' * len(self.products))})", list(self.products)
+
+    def where(self):
+        """Words for the answer: '(your territory, Coimbatore, Murukku 200 g)'."""
+        bits = (["your territory"] if self.scope else []) + ([self.city] if self.city else []) + self.product_names()
+        return f" ({', '.join(bits)})" if bits else ""
+
+    def product_names(self):
+        if not self.products:
+            return []
+        return [r[0] for r in self.q(f"SELECT product_name FROM products WHERE product_id IN ({','.join('?' * len(self.products))}) ORDER BY product_id",
+                                     *self.products)]
 
 
 def link(endpoint, **kw):
@@ -132,6 +155,8 @@ INTENTS = {
     "item_stock":      dict(perms=("inventory.view",), title="Item stock", example="How much potato do we have?"),
     "supplier_payables": dict(perms=("purchases.view", "payments.view"), title="Supplier payables", example="How much do we owe suppliers?"),
     "business_overview": dict(perms=(), title="Overview", example="How is the business doing?"),
+    "sales_forecast":  dict(perms=("forecast.view",), title="Sales forecast", example="What will we sell in the next 4 weeks?"),
+    "inventory_forecast": dict(perms=("forecast.view",), title="Inventory prediction", example="Which materials will run out soon?"),
 }
 FOLLOW_UPS = {
     "sales_summary": ["Who are my top 5 customers?", "Which products sell the most?", "How many orders are pending?"],
@@ -148,6 +173,8 @@ FOLLOW_UPS = {
     "item_stock": ["Which products are low in stock?", "Which raw materials should I purchase?"],
     "supplier_payables": ["Which raw materials should I purchase?", "What is my pending payment?"],
     "business_overview": ["What is my pending payment?", "Which products are low in stock?", "Which product gives maximum profit?"],
+    "sales_forecast": ["Which materials will run out soon?", "And for Murukku 200 g?", "Which product gives maximum profit?"],
+    "inventory_forecast": ["Which raw materials should I purchase?", "When will potato run out?", "What will we sell in the next 4 weeks?"],
 }
 
 
@@ -182,14 +209,14 @@ def latest_date(ctx, kind):
     return date.fromisoformat(r[0]) if r and r[0] else None
 
 
-def resolve_period(ctx, u, kind, count_sql, default="this month"):
+def resolve_period(ctx, u, kind, count_sql, args=()):
     """Use the user's period; if none was named, use this month - and if that is empty, the latest month with data.
     Returns (start, end, label, note)."""
     if u["explicit_period"]:
         return u["start"], u["end"], u["period"], None
     s = ctx.today.replace(day=1)
     start, end, label = s, ctx.today, ctx.today.strftime("%B %Y")
-    n = ctx.one(count_sql, start.isoformat(), end.isoformat(), *ctx.cust_filter()[1])[0]
+    n = ctx.one(count_sql, start.isoformat(), end.isoformat(), *args)[0]
     if n:
         return start, end, label, None
     last = latest_date(ctx, kind)
@@ -210,42 +237,59 @@ def pct(a, b):
 # ============================================================================== answer handlers
 def h_sales_summary(ctx, u):
     f, a = ctx.cust_filter()
-    cnt = "SELECT COUNT(*) FROM invoices i JOIN customers c USING(customer_id) WHERE i.invoice_date BETWEEN ? AND ?" + f
-    start, end, label, note = resolve_period(ctx, u, "invoices", cnt)
+    pf, pa = ctx.prod_filter()
+    base = ("FROM invoice_items ii JOIN invoices i USING(invoice_no) JOIN customers c USING(customer_id) WHERE i.invoice_date BETWEEN ? AND ?" + f + pf)
+    cnt = "SELECT COUNT(*) " + base
+    start, end, label, note = resolve_period(ctx, u, "invoices", cnt, a + pa)
     s, e = start.isoformat(), end.isoformat()
-    inv = ctx.one("SELECT COUNT(*), COALESCE(SUM(i.taxable_value),0), COALESCE(SUM(i.cgst+i.sgst+i.igst),0), COALESCE(SUM(i.invoice_total),0) "
-                  "FROM invoices i JOIN customers c USING(customer_id) WHERE i.invoice_date BETWEEN ? AND ?" + f, s, e, *a)
-    fo, ao = (" AND o.salesman_id = ?", [ctx.scope]) if ctx.scope else ("", [])
+    if ctx.products:
+        inv = ctx.one("SELECT COUNT(DISTINCT i.invoice_no), COALESCE(SUM(ii.taxable_value),0), COALESCE(SUM(ii.cgst+ii.sgst+ii.igst),0), "
+                      "COALESCE(SUM(ii.line_total),0), COALESCE(SUM(ii.qty_packets),0) " + base, s, e, *a, *pa)
+    else:
+        inv = ctx.one("SELECT COUNT(*), COALESCE(SUM(i.taxable_value),0), COALESCE(SUM(i.cgst+i.sgst+i.igst),0), COALESCE(SUM(i.invoice_total),0), 0 "
+                      "FROM invoices i JOIN customers c USING(customer_id) WHERE i.invoice_date BETWEEN ? AND ?" + f, s, e, *a)
+    fo, ao = ((" AND o.salesman_id = ?", [ctx.scope]) if ctx.scope else ("", []))
+    if ctx.city:
+        fo += " AND o.customer_id IN (SELECT customer_id FROM customers WHERE city = ?)"; ao = ao + [ctx.city]
+    pfo, pao = ctx.prod_filter("i")
     orders = ctx.one("SELECT COUNT(DISTINCT o.order_no), COALESCE(SUM(i.line_amount),0) FROM sales_orders o JOIN sales_order_items i USING(order_no) "
-                     "WHERE o.order_date BETWEEN ? AND ? AND o.status <> 'Cancelled'" + fo, s, e, *ao)
+                     "WHERE o.order_date BETWEEN ? AND ? AND o.status <> 'Cancelled'" + fo + pfo, s, e, *ao, *pao)
     text = [note] if note else []
-    who = " in your territory" if ctx.scope else ""
+    who = ctx.where()
     if inv[0] == 0:
         text.append(f"No invoices{who} for **{label}** ({period_text(start, end)}).")
-        last = latest_date(ctx, "invoices")
+        last = ctx.one("SELECT MAX(i.invoice_date) " + base.split(" WHERE ")[0] + " WHERE 1=1" + f + pf, *a, *pa)[0]
         if last:
-            l = ctx.one("SELECT COUNT(*), COALESCE(SUM(i.taxable_value),0) FROM invoices i JOIN customers c USING(customer_id) WHERE i.invoice_date=?" + f,
-                        last.isoformat(), *a)
-            text.append(f"The latest invoices are from **{nice_date(last.isoformat())}**: {l[0]} invoices, {rs(l[1])} before GST.")
+            l = ctx.one("SELECT COUNT(DISTINCT i.invoice_no), COALESCE(SUM(ii.taxable_value),0) " + base.replace("BETWEEN ? AND ?", "= ?"), last, *a, *pa)
+            text.append(f"The latest invoices are from **{nice_date(last)}**: {l[0]} invoices, {rs(l[1])} before GST.")
     else:
-        text.append(f"Sales{who} for **{label}**: **{rs(inv[1])}** before GST from **{inv[0]}** invoices "
+        qty = f", {inv[4]:,} packets" if ctx.products else ""
+        text.append(f"Sales{who} for **{label}**: **{rs(inv[1])}** before GST from **{inv[0]}** invoice{'s' if inv[0] != 1 else ''}{qty} "
                     f"(GST {rs(inv[2], 2)}, invoice total {rs(inv[3])}).")
         days = (end - start).days + 1
         ps, pe = start - timedelta(days=days), start - timedelta(days=1)
         if label.endswith(str(start.year)) and start.day == 1 and days > 27:          # a calendar month: compare with the previous month
             ps = (start - timedelta(days=1)).replace(day=1); pe = start - timedelta(days=1)
-        prev = ctx.one("SELECT COALESCE(SUM(i.taxable_value),0) FROM invoices i JOIN customers c USING(customer_id) WHERE i.invoice_date BETWEEN ? AND ?" + f,
-                       ps.isoformat(), pe.isoformat(), *a)[0]
+        prev = ctx.one("SELECT COALESCE(SUM(ii.taxable_value),0) " + base, ps.isoformat(), pe.isoformat(), *a, *pa)[0]
         ch = pct(inv[1], prev)
         if ch is not None:
             text.append(f"That is **{'up' if ch >= 0 else 'down'} {abs(ch)}%** on the previous period ({period_text(ps, pe)}: {rs(prev)}).")
     if orders[0]:
         text.append(f"Orders received in the same period: {orders[0]} worth {rs(orders[1])} (before GST).")
     rows = ctx.q("SELECT p.product_name, SUM(ii.qty_packets), ROUND(SUM(ii.taxable_value),2) FROM invoice_items ii JOIN invoices i USING(invoice_no) "
-                 "JOIN customers c USING(customer_id) JOIN products p ON p.product_id=ii.product_id WHERE i.invoice_date BETWEEN ? AND ?" + f +
-                 " GROUP BY ii.product_id ORDER BY 3 DESC", s, e, *a)
+                 "JOIN customers c USING(customer_id) JOIN products p ON p.product_id=ii.product_id WHERE i.invoice_date BETWEEN ? AND ?" + f + pf +
+                 " GROUP BY ii.product_id ORDER BY 3 DESC", s, e, *a, *pa)
     table = (["Product", "Packets", "Sales ₹"], [list(r) for r in rows]) if rows else None
-    return dict(text=text, table=table, links=[("Sales register", link("reports.view", key="sales_register", start=s, end=e))],
+    chart = None
+    if inv[0] and end > start:
+        weekly = (end - start).days > 45
+        grp = "date(i.invoice_date, 'weekday 0', '-6 days')" if weekly else "i.invoice_date"
+        pts = ctx.q(f"SELECT {grp}, ROUND(SUM(ii.taxable_value),0) " + base + " GROUP BY 1 ORDER BY 1", s, e, *a, *pa)
+        chart = dict(type="bar", title=("Weekly" if weekly else "Daily") + " sales before GST", unit="₹",
+                     labels=[nice_date(r[0])[:6] for r in pts], series=[dict(name="Sales", values=[r[1] for r in pts])])
+    elif rows:
+        chart = dict(type="hbar", title="Sales by product", unit="₹", labels=[r[0] for r in rows], series=[dict(name="Sales", values=[r[2] for r in rows])])
+    return dict(text=text, table=table, chart=chart, links=[("Sales register", link("reports.view", key="sales_register", start=s, end=e))],
                 period=(start, end))
 
 
@@ -309,26 +353,28 @@ def h_low_stock(ctx, u):
 
 def h_top_customers(ctx, u):
     f, a = ctx.cust_filter()
-    cnt = "SELECT COUNT(*) FROM invoices i JOIN customers c USING(customer_id) WHERE i.invoice_date BETWEEN ? AND ?" + f
-    start, end, label, note = resolve_period(ctx, u, "invoices", cnt)
+    pf, pa = ctx.prod_filter()
+    base = "FROM invoice_items ii JOIN invoices i USING(invoice_no) JOIN customers c USING(customer_id) WHERE i.invoice_date BETWEEN ? AND ?" + f + pf
+    start, end, label, note = resolve_period(ctx, u, "invoices", "SELECT COUNT(*) " + base, a + pa)
     s, e, n = start.isoformat(), end.isoformat(), u["top"]
-    rows = ctx.q("SELECT c.customer_name, c.city, c.customer_type, COUNT(*) AS invoices, ROUND(SUM(i.taxable_value),2) AS sales "
-                 "FROM invoices i JOIN customers c USING(customer_id) WHERE i.invoice_date BETWEEN ? AND ?" + f +
-                 " GROUP BY c.customer_id ORDER BY sales DESC", s, e, *a)
+    rows = ctx.q("SELECT c.customer_name, c.city, c.customer_type, COUNT(DISTINCT i.invoice_no) AS invoices, ROUND(SUM(ii.taxable_value),2) AS sales "
+                 + base + " GROUP BY c.customer_id ORDER BY sales DESC", s, e, *a, *pa)
     text = [note] if note else []
     if not rows:
-        text.append(f"No sales{' in your territory' if ctx.scope else ''} in **{label}**, so there are no top customers to show.")
+        text.append(f"No sales{ctx.where()} in **{label}**, so there are no top customers to show.")
         return dict(text=text)
     total = sum(r["sales"] for r in rows)
     top = rows[:n]
     share = round(sum(r["sales"] for r in top) * 100 / total, 1) if total else 0
-    text.append(f"Top {len(top)} customers{' in your territory' if ctx.scope else ''} for **{label}** by sales before GST. "
+    text.append(f"Top {len(top)} customers{ctx.where()} for **{label}** by sales before GST. "
                 f"**{top[0]['customer_name']}** leads with **{rs(top[0]['sales'])}**.")
     text.append(f"Together the top {len(top)} bring **{share}%** of the {rs(total)} sold to {len(rows)} customers.")
     table = (["#", "Customer", "City", "Type", "Invoices", "Sales ₹", "Share %"],
              [[i, r["customer_name"], r["city"], r["customer_type"], r["invoices"], r["sales"], round(r["sales"] * 100 / total, 1)] for i, r in enumerate(top, 1)])
     recs = [f"Concentration risk: the top {len(top)} customers are {share}% of sales." ] if share >= 60 and len(rows) > len(top) else []
-    return dict(text=text, table=table, recommendations=recs, period=(start, end))
+    chart = dict(type="hbar", title=f"Top {len(top)} customers - sales before GST", unit="₹", labels=[r["customer_name"] for r in top],
+                 series=[dict(name="Sales", values=[r["sales"] for r in top])])
+    return dict(text=text, table=table, chart=chart, recommendations=recs, period=(start, end))
 
 
 def _ageing(ctx):
@@ -353,6 +399,7 @@ def h_outstanding(ctx, u):
                     "SUM(CASE WHEN julianday(?)-julianday(i.due_date) > 60 THEN i.balance_due ELSE 0 END) "
                     "FROM invoices i JOIN customers c USING(customer_id) WHERE i.balance_due > 0" + ctx.cust_filter()[0],
                     t.isoformat(), t.isoformat(), t.isoformat(), *ctx.cust_filter()[1])[0]
+    who = ctx.where()
     text = [f"Customers{who} owe **{rs(out)}** on **{n_inv}** unpaid invoices. **{rs(od)}** of it is overdue "
             f"({round(od * 100 / out, 1) if out else 0}%) as on {nice_date(t.isoformat())}.",
             f"- 1-30 days overdue: {rs(buckets[0] or 0)}", f"- 31-60 days: {rs(buckets[1] or 0)}", f"- over 60 days: {rs(buckets[2] or 0)}"]
@@ -361,7 +408,9 @@ def h_outstanding(ctx, u):
             for r in rows[:3] if r["overdue"] > 0]
     table = (["Customer", "City", "Unpaid invoices", "Outstanding ₹", "Overdue ₹", "Oldest due"],
              [[r["customer_name"], r["city"], r["invoices"], r["outstanding"], r["overdue"], r["oldest_due"]] for r in top])
-    return dict(text=text, table=table, recommendations=recs,
+    chart = dict(type="bar", title="Outstanding by age", unit="₹", labels=["Not yet due", "1-30 days", "31-60 days", "Over 60 days"],
+                 series=[dict(name="Outstanding", values=[round(out - od), round(buckets[0] or 0), round(buckets[1] or 0), round(buckets[2] or 0)])])
+    return dict(text=text, table=table, chart=chart, recommendations=recs,
                 links=[("Payments", link("payments.index")) if ctx.can("payments.view") else None,
                        ("Customer ageing report", link("reports.view", key="customer_ageing", asof=t.isoformat())) if ctx.can("reports.view") and ctx.can("payments.view") else None])
 
@@ -425,7 +474,10 @@ def h_product_profit(ctx, u):
     table = (["Product", "Cost/pkt ₹", "List rate ₹", "Margin/pkt ₹", "Margin %", "Sold (pkts)", "Gross margin on sales ₹"],
              [[r["product_name"], r["cost_per_packet"], r["selling_rate"], r["margin_per_packet"], r["margin_pct"], r["packets_sold"],
                r["gross_margin_on_sales"]] for r in sorted(rows, key=lambda r: -r["margin_per_packet"])])
-    return dict(text=text, table=table, recommendations=recs, links=[("Costing", link("costing.index", month=month))])
+    srt = sorted(rows, key=lambda r: -r["margin_per_packet"])
+    chart = dict(type="hbar", title="Margin per packet (₹) - red = sold below cost", unit="₹", labels=[r["product_name"] for r in srt],
+                 series=[dict(name="Margin per packet", values=[r["margin_per_packet"] for r in srt])], negative=True)
+    return dict(text=text, table=table, chart=chart, recommendations=recs, links=[("Costing", link("costing.index", month=month))])
 
 
 def h_purchase_recommendation(ctx, u):
@@ -478,7 +530,7 @@ def h_purchase_recommendation(ctx, u):
 def h_top_products(ctx, u):
     f, a = ctx.cust_filter()
     cnt = "SELECT COUNT(*) FROM invoices i JOIN customers c USING(customer_id) WHERE i.invoice_date BETWEEN ? AND ?" + f
-    start, end, label, note = resolve_period(ctx, u, "invoices", cnt)
+    start, end, label, note = resolve_period(ctx, u, "invoices", cnt, a)
     rows = ctx.q("SELECT p.product_name, SUM(ii.qty_packets) AS pk, ROUND(SUM(ii.taxable_value),2) AS val, COUNT(DISTINCT i.customer_id) AS cust "
                  "FROM invoice_items ii JOIN invoices i USING(invoice_no) JOIN customers c USING(customer_id) JOIN products p ON p.product_id=ii.product_id "
                  "WHERE i.invoice_date BETWEEN ? AND ?" + f + " GROUP BY ii.product_id ORDER BY val DESC", start.isoformat(), end.isoformat(), *a)
@@ -487,45 +539,49 @@ def h_top_products(ctx, u):
         return dict(text=text + [f"No products were invoiced in **{label}**."])
     total = sum(r["val"] for r in rows)
     by_qty = max(rows, key=lambda r: r["pk"])
-    text.append(f"Best seller{' in your territory' if ctx.scope else ''} for **{label}** by value: **{rows[0]['product_name']}** - {rs(rows[0]['val'])} "
+    text.append(f"Best seller{ctx.where()} for **{label}** by value: **{rows[0]['product_name']}** - {rs(rows[0]['val'])} "
                 f"({round(rows[0]['val'] * 100 / total, 1)}% of sales).")
     if by_qty is not rows[0]:
         text.append(f"By packets, **{by_qty['product_name']}** moves the most: {by_qty['pk']:,} packets.")
     table = (["#", "Product", "Packets", "Sales ₹", "Share %", "Customers"],
              [[i, r["product_name"], r["pk"], r["val"], round(r["val"] * 100 / total, 1), r["cust"]] for i, r in enumerate(rows[:u["top"] if u["top"] != 5 else 8], 1)])
-    return dict(text=text, table=table, period=(start, end))
+    chart = dict(type="hbar", title="Sales by product", unit="₹", labels=[r["product_name"] for r in rows], series=[dict(name="Sales", values=[r["val"] for r in rows])])
+    return dict(text=text, table=table, chart=chart, period=(start, end))
 
 
 def h_production_summary(ctx, u):
-    cnt = "SELECT COUNT(*) FROM production_batches WHERE actual_output_packets IS NOT NULL AND production_date BETWEEN ? AND ?"
-    start, end, label, note = resolve_period(ctx, u, "production", cnt)
+    pf, pa = ctx.prod_filter("b")
+    cnt = "SELECT COUNT(*) FROM production_batches b WHERE b.actual_output_packets IS NOT NULL AND b.production_date BETWEEN ? AND ?" + pf
+    start, end, label, note = resolve_period(ctx, u, "production", cnt, pa)
     s, e = start.isoformat(), end.isoformat()
     tot = ctx.one("SELECT COUNT(*), COALESCE(SUM(expected_output_packets),0), COALESCE(SUM(actual_output_packets),0), COALESCE(SUM(wastage_packets),0), "
-                  "COALESCE(SUM(wastage_kg),0), COALESCE(SUM(CASE WHEN yield_pct < 90 THEN 1 ELSE 0 END),0) FROM production_batches "
-                  "WHERE actual_output_packets IS NOT NULL AND production_date BETWEEN ? AND ?", s, e)
+                  "COALESCE(SUM(wastage_kg),0), COALESCE(SUM(CASE WHEN yield_pct < 90 THEN 1 ELSE 0 END),0) FROM production_batches b "
+                  "WHERE b.actual_output_packets IS NOT NULL AND b.production_date BETWEEN ? AND ?" + pf, s, e, *pa)
     text = [note] if note else []
     if not tot[0]:
         return dict(text=text + [f"No batches were completed in **{label}** ({period_text(start, end)})."])
     y = round(tot[2] * 100 / tot[1], 2)
-    text.append(f"**{label}**: {tot[0]} batches completed - **{tot[2]:,}** good packets of {tot[1]:,} expected, yield **{y}%**. "
+    text.append(f"**{label}**{ctx.where()}: {tot[0]} batches completed - **{tot[2]:,}** good packets of {tot[1]:,} expected, yield **{y}%**. "
                 f"Wastage **{tot[3]:,} packets** ({tot[4]:.1f} kg).")
     rows = ctx.q("SELECT p.product_name, COUNT(*), SUM(b.actual_output_packets), SUM(b.wastage_packets), "
                  "ROUND(SUM(b.actual_output_packets)*100.0/SUM(b.expected_output_packets),2), SUM(CASE WHEN b.yield_pct < 90 THEN 1 ELSE 0 END) "
-                 "FROM production_batches b JOIN products p USING(product_id) WHERE b.actual_output_packets IS NOT NULL AND b.production_date BETWEEN ? AND ? "
-                 "GROUP BY b.product_id ORDER BY 4 DESC", s, e)
+                 "FROM production_batches b JOIN products p USING(product_id) WHERE b.actual_output_packets IS NOT NULL AND b.production_date BETWEEN ? AND ?" + pf +
+                 " GROUP BY b.product_id ORDER BY 4 DESC", s, e, *pa)
     worst = rows[0]
     text.append(f"Most wastage: **{worst[0]}** - {worst[3]:,} packets ({worst[4]}% yield).")
     recs = []
     if tot[5]:
-        reasons = ctx.q("SELECT wastage_reason, COUNT(*) FROM production_batches WHERE yield_pct < 90 AND production_date BETWEEN ? AND ? "
-                        "GROUP BY wastage_reason ORDER BY 2 DESC", s, e)
+        reasons = ctx.q("SELECT wastage_reason, COUNT(*) FROM production_batches b WHERE b.yield_pct < 90 AND b.production_date BETWEEN ? AND ?" + pf +
+                        " GROUP BY wastage_reason ORDER BY 2 DESC", s, e, *pa)
         recs.append(f"{tot[5]} batches were below 90% yield. Main causes: " + ", ".join(f"{r[0]} ({r[1]})" for r in reasons[:3]) + ".")
+    chart = dict(type="hbar", title="Wastage packets by product", unit="packets", labels=[r[0] for r in rows], series=[dict(name="Wastage", values=[r[3] for r in rows])])
     return dict(text=text, table=(["Product", "Batches", "Good packets", "Wastage pkts", "Yield %", "Low-yield batches"], [list(r) for r in rows]),
-                recommendations=recs, links=[("Production batches report", link("reports.view", key="production_yield", start=s, end=e)) if ctx.can("reports.view") else None])
+                chart=chart, recommendations=recs, links=[("Production batches report", link("reports.view", key="production_yield", start=s, end=e)) if ctx.can("reports.view") else None])
 
 
 def h_gst_summary(ctx, u):
-    cnt = "SELECT COUNT(*) FROM invoices i JOIN customers c USING(customer_id) WHERE i.invoice_date BETWEEN ? AND ?"
+    cnt = "SELECT COUNT(*) FROM invoices i WHERE i.invoice_date BETWEEN ? AND ?"
+    ctx.city, ctx.products = None, []                     # GST is filed for the whole company
     start, end, label, note = resolve_period(ctx, u, "invoices", cnt)
     s, e = start.isoformat(), end.isoformat()
     g = ctx.one("SELECT COALESCE(SUM(cgst),0), COALESCE(SUM(sgst),0), COALESCE(SUM(igst),0), COALESCE(SUM(taxable_value),0) FROM invoices WHERE invoice_date BETWEEN ? AND ?", s, e)
@@ -573,6 +629,125 @@ def h_supplier_payables(ctx, u):
     recs = [f"Pay **{rows[0][0]}** first - {rs(rows[0][3])} overdue since {nice_date(rows[0][4])}."] if rows[0][3] else []
     return dict(text=text, table=(["Supplier", "POs", "Amount ₹", "Overdue ₹", "Earliest due"], [list(r) for r in rows]), recommendations=recs,
                 links=[("Purchases", link("purchases.index"))])
+
+
+def _d(x):
+    return x.strftime("%d-%b") if x else "-"
+
+
+def h_sales_forecast(ctx, u):
+    fc = F.demand_forecast(ctx.con)
+    ctx.tables |= {"sales_orders", "sales_order_items", "products"}
+    data, prods = fc["data"], fc["products"]
+    ctx.rows += sum(len(f.get("history") or []) for f in prods.values())
+    if not data["weeks"]:
+        return dict(text=["There are no sales orders yet, so there is nothing to forecast from."])
+    chosen = [prods[p] for p in (u["products"] or []) if p in prods]
+    w0, w1 = data["weeks"][0][0], data["weeks"][-1][1]
+    facts = [f"Demand history: **{len(data['weeks'])} complete weeks** of orders, {_d(w0)} to {nice_date(w1.isoformat())} (cancelled orders excluded)."]
+    if data["gap_note"]:
+        facts.append(data["gap_note"])
+    if (ctx.today - w1).days > 7:
+        facts.append(f"The latest complete week ends {nice_date(w1.isoformat())}, so the forecast starts there - not from today.")
+    preds, recs = [], []
+    if chosen:
+        rows, f = [], None
+        for f in chosen:
+            if not f["ok"]:
+                preds.append(f"**{f['product_name']}**: {f['reason']}"); continue
+            facts.append(f"**{f['product_name']}**: {f['recent']:,} packets ordered in the last 4 weeks.")
+            preds.append(f"**{f['product_name']}** - next 4 weeks ({_d(f['weeks'][0][0])} to {_d(f['weeks'][-1][1])}): **{f['total']:,} packets** "
+                         f"(80% range {f['total_low']:,}-{f['total_high']:,}), about {rs(f['total'] * f['rate'])} at the list rate.")
+            preds.append(f"Tested on {_d(f['test_weeks'][0][0])}-{_d(f['test_weeks'][-1][1])}: **{f['accuracy']}% accurate** with {f['model_name'].lower()} "
+                         f"(repeating last week would have been {max(0, round(100 - f['naive_wape'], 1))}%).")
+        sel = [c for c in chosen if c["ok"]]
+        if not sel:
+            return dict(text=facts, predictions=preds)
+        f = sel[0]
+        hist, label_w = f["history"], data["weeks"]
+        chart = _forecast_chart(f"{f['product_name']} - weekly packets ordered", label_w, hist, f)
+        table = None
+    else:
+        t = fc["total"]
+        ok = [f for f in prods.values() if f["ok"]]
+        recent = sum(f["recent"] for f in ok)
+        facts.append(f"Last 4 weeks: **{recent:,} packets** ordered across all products.")
+        preds.append(f"Next 4 weeks ({_d(ok[0]['weeks'][0][0])} to {_d(ok[0]['weeks'][-1][1])}): **{sum(f['total'] for f in ok):,} packets** "
+                     f"(range {sum(f['total_low'] for f in ok):,}-{sum(f['total_high'] for f in ok):,}), about **{rs(t['value'])}** at list rates "
+                     f"(range {rs(t['value_low'])}-{rs(t['value_high'])}).")
+        preds.append(f"Tested on the last 4 known weeks: **{t['accuracy']}% accurate overall** (each product uses the model that tested best for it).")
+        rows = sorted(ok, key=lambda f: -f["total"] * f["rate"])
+        table = (["Product", "Model", "Tested accuracy %", "Last 4 weeks", "Forecast next 4 weeks", "80% range", "Change %"],
+                 [[f["product_name"], f["model_name"], f["accuracy"], f["recent"], f["total"], f"{f['total_low']:,}-{f['total_high']:,}", f["trend_pct"]]
+                  for f in rows])
+        chart = _forecast_chart("All products - weekly packets ordered", data["weeks"], t["history"],
+                                dict(point=t["point"], low=t["low"], high=t["high"], weeks=ok[0]["weeks"]))
+        weak = [f["product_name"] for f in ok if f["accuracy"] < 60]
+        if weak:
+            recs.append("Treat these forecasts with caution (under 60% tested accuracy): " + ", ".join(weak) + ".")
+        f = None
+    for g in ([f] if chosen and f else [x for x in prods.values() if x["ok"]]):
+        if g["trend_pct"] is not None and g["trend_pct"] >= 15 and g["accuracy"] >= 60:
+            batches = math.ceil(max(g["total"] - g["recent"], 0) / (g["batch"] or 300)) if g["batch"] else None
+            recs.append(f"Demand for **{g['product_name']}** is forecast {g['trend_pct']}% higher than the last 4 weeks - plan about "
+                        f"{batches} extra batches." if batches else f"Plan extra production of {g['product_name']}.")
+    recs.append(f"Only {len(data['weeks'])} weeks of history: festival peaks and other seasonal patterns cannot be learnt yet, "
+                "so plan with the range, not only the middle value.")
+    return dict(text=facts, predictions=preds, recommendations=recs, table=table, chart=chart,
+                basis="Forecast tested before use: each model predicted the last 4 known weeks from the weeks before them.",
+                links=[("Forecast screen", link("forecast.index"))])
+
+
+def _forecast_chart(title, weeks, history, f):
+    labels = [w[0].strftime("%d-%b") for w in weeks] + [w[0].strftime("%d-%b") for w in f["weeks"]]
+    n, h = len(weeks), len(f["weeks"])
+    return dict(type="line", title=title + " (actual, then forecast with 80% range)", unit="packets", labels=labels,
+                series=[dict(name="Actual", values=list(history) + [None] * h),
+                        dict(name="Forecast", values=[None] * (n - 1) + [history[-1]] + list(f["point"]), style="dashed")],
+                band=dict(low=[None] * n + list(f["low"]), high=[None] * n + list(f["high"])))
+
+
+def h_inventory_forecast(ctx, u):
+    inv = F.inventory_forecast(ctx.con, ctx.today)
+    ctx.tables |= {"sales_orders", "sales_order_items", "bom_lines", "raw_material_stock_ledger", "purchase_orders"}
+    rows = inv["rows"]
+    ctx.rows += len(rows)
+    if u["materials"]:
+        rows = [r for r in rows if r["rm_id"] in u["materials"]] or rows
+    fc_ok = [f for f in inv["forecast"]["products"].values() if f["ok"]]
+    if not fc_ok:
+        return dict(text=["There is not enough order history to predict material use yet."])
+    acc = inv["forecast"]["total"]["accuracy"]
+    facts, preds, recs = [], [], []
+    short = [r for r in rows if r["status"] == "SHORT NOW"]
+    single = len(rows) == 1 or (u["materials"] and len(rows) <= 3)
+    for r in (rows if single else []):
+        facts.append(f"**{r['rm_name']}**: {r['stock']:,.3f} {r['uom']} in stock, {r['on_order']:,.3f} on order; verified orders already need "
+                     f"{r['backlog_need']:,.3f} {r['uom']} for production.")
+        if r["status"] == "SHORT NOW":
+            preds.append(f"**{r['rm_name']}** is already short for the current order backlog - it runs out as soon as those orders are produced.")
+        elif r["days_cover"] is not None:
+            preds.append(f"**{r['rm_name']}** lasts about **{r['days_cover']:g} days** at the forecast usage of {r['daily']:,.2f} {r['uom']}/day "
+                         f"(range {r['days_worst']:g}-{r['days_best']:g} days) - expected to run out around **{nice_date(r['runout'].isoformat())}**.")
+        if r["buy"]:
+            recs.append(f"Order **{r['buy']:,} {r['uom']}** of {r['rm_name']} by **{nice_date(r['order_by'].isoformat())}** (supplier lead time {r['lead']} day{'s' if r['lead'] != 1 else ''}).")
+    if not single:
+        facts.append(f"Stock and open purchase orders for {len(rows)} materials are ledger figures; the material already needed for verified orders "
+                     "comes from the production plan and the BOM.")
+        preds.append(f"Using the demand forecast (tested accuracy {acc}%), **{len(short)} materials are already short** for the order backlog and "
+                     f"**{sum(1 for r in rows if r['status'] in ('ORDER NOW', 'ORDER SOON'))} more** run out within their lead time or the next week.")
+        for r in [r for r in rows if r["status"] != "OK"][:4]:
+            recs.append(f"{r['rm_name']}: order {r['buy']:,} {r['uom']} by {nice_date(r['order_by'].isoformat())}" + (" - already short." if r["status"] == "SHORT NOW" else "."))
+    preds.append(f"Material use comes from the sales forecast (tested accuracy {acc}%) x the BOM quantity per packet; the range uses the forecast's 80% range.")
+    table = (["Material", "Stock", "On order", "Needed for backlog", "Forecast use/day", "Days of cover", "Range (days)", "Runs out", "Order by", "Status", "Suggested buy"],
+             [[r["rm_name"], r["stock"], r["on_order"], r["backlog_need"], r["daily"], r["days_cover"], f"{r['days_worst']}-{r['days_best']}" if r['days_worst'] is not None else "-",
+               r["runout"].isoformat() if r["runout"] else "-", r["order_by"].isoformat() if r["order_by"] else "-", r["status"], r["buy"]] for r in rows])
+    top = rows[:12]
+    chart = None if single else dict(type="hbar", title="Days of stock left at the forecast usage (red = order now)", unit="days", labels=[r["rm_name"] for r in top],
+                                     series=[dict(name="Days of cover", values=[min(r["days_cover"] or 0, 60) for r in top])], alert=[r["status"] != "OK" for r in top])
+    return dict(text=facts, predictions=preds, recommendations=recs, table=table, chart=chart,
+                basis="Prediction = tested sales forecast x BOM; stock and orders are verified ledger figures.",
+                links=[("Forecast screen", link("forecast.index")), ("New purchase order", link("purchases.new")) if ctx.can("purchases.edit") else None])
 
 
 def h_business_overview(ctx, u):
@@ -643,16 +818,28 @@ def fixed_reply(ctx, u):
 
 
 # ============================================================================== main entry
-def answer(con, user, question, today=None):
-    """Returns (outcome, response dict). Never writes; `con` must be the read-only connection."""
+def answer(con, user, question, today=None, context=None):
+    """Returns (outcome, response dict). Never writes; `con` must be the read-only connection.
+    `context` = the previous answered question in this conversation, for follow-ups."""
     t0 = time.perf_counter()
     ctx = Ctx(con, user, today)
     products = [(r[0], r[1]) for r in con.execute("SELECT product_id, product_name FROM products")]
     materials = [(r[0], r[1]) for r in con.execute("SELECT rm_id, rm_name FROM raw_materials")]
+    scope_sql, scope_args = ("SELECT customer_id, customer_name, city FROM customers WHERE salesman_id=?", (ctx.scope,)) if ctx.scope else \
+        ("SELECT customer_id, customer_name, city FROM customers", ())
+    custs = con.execute(scope_sql, scope_args).fetchall()
     customers = [(r[0], r[1]) for r in con.execute("SELECT customer_id, customer_name FROM customers")]
-    u = nlp.understand(question, ctx.today, products, materials, customers)
+    own_cities = {r[2] for r in custs if r[2]}
+    all_cities = sorted({r[0] for r in con.execute("SELECT DISTINCT city FROM customers") if r[0]})
+    u = nlp.understand(question, ctx.today, products, materials, customers, all_cities, context)
+    ctx.city, ctx.products = u.get("city"), list(u.get("products") or [])
     intent = u["intent"]
-    if intent in HANDLERS:
+    outside = ctx.scope and ctx.city and ctx.city not in own_cities
+    if intent in HANDLERS and outside:
+        outcome, resp = "denied", dict(text=[f"**{ctx.city}** is not in your territory (none of your customers are there), so I can't show figures for it."],
+                                       suggest=examples_for(ctx.role)[:3])
+        u["city"] = ctx.city = None
+    elif intent in HANDLERS:
         if not permitted(ctx.role, intent):
             outcome = "denied"
             resp = dict(text=[f"Your role (**{ROLE_NAMES.get(ctx.role, ctx.role)}**) can't view **{INTENTS[intent]['title']}**, "
@@ -675,12 +862,35 @@ def answer(con, user, question, today=None):
         cols, rows = resp["table"]
         resp["table"] = dict(cols=cols, rows=[[c if not isinstance(c, float) else round(c, 2) for c in r] for r in rows])
     per = resp.pop("period", None)
+    resp.setdefault("predictions", [])
+    resp["kind"] = "data" if outcome == "answered" and intent in HANDLERS else "message"
+    scope = (f"territory {ctx.scope}" if ctx.scope else "whole company") + (f" · city {ctx.city}" if ctx.city else "")
     resp["meta"] = dict(intent=intent, intent_title=INTENTS.get(intent, {}).get("title", intent.replace("_", " ")), confidence=u["confidence"],
                         period=period_text(*per) if per else (u["period"] and period_text(u["start"], u["end"])),
-                        scope=f"territory {ctx.scope}" if ctx.scope else "whole company",
-                        tables=sorted(ctx.tables), rows=ctx.rows, elapsed_ms=round((time.perf_counter() - t0) * 1000),
-                        as_of=datetime.now().strftime("%d-%b-%Y %H:%M"))
+                        scope=scope, tables=sorted(ctx.tables), rows=ctx.rows, elapsed_ms=round((time.perf_counter() - t0) * 1000),
+                        as_of=datetime.now().strftime("%d-%b-%Y %H:%M"), language=u.get("language", "english"),
+                        interpreted=u["text"] if u.get("normalised") else None, followup=u.get("followup"),
+                        basis=resp.pop("basis", None),
+                        context=nlp.context_of(u) if outcome == "answered" and intent in HANDLERS else None)
+    if per:
+        if resp["meta"]["context"]:
+            resp["meta"]["context"].update(start=per[0].isoformat(), end=per[1].isoformat(), explicit_period=True,
+                                           period=resp["meta"]["context"].get("period") or period_text(*per))
     return outcome, resp
+
+
+def last_context(con, user_id, conv_id):
+    """Context of the last answered question in this user's conversation (for follow-ups)."""
+    if not conv_id:
+        return None
+    r = con.execute("SELECT m.response_json FROM assistant_messages m JOIN assistant_conversations c ON c.id=m.conversation_id "
+                    "WHERE m.conversation_id=? AND c.user_id=? AND m.outcome='answered' ORDER BY m.id DESC LIMIT 1", (conv_id, user_id)).fetchone()
+    if not r:
+        return None
+    try:
+        return json.loads(r[0]).get("meta", {}).get("context")
+    except ValueError:
+        return None
 
 
 # ============================================================================== history / audit (write connection)

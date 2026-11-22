@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "macros.html" import head with context %}
+{% block title %}Forecasts{% endblock %}
+{% block crumbs %}Control · <b>Forecasts</b>{% endblock %}
+{% block content %}
+{% call head("Forecasts", "Sales demand and material run-out predictions - every model is tested on past weeks before its forecast is shown") %}{% endcall %}
+{% set ok = prods.values()|selectattr('ok')|list %}
+{% if not ok %}<div class="note">Not enough complete weeks of orders to test a forecast yet.</div>{% else %}
+{% set t = fc.total %}
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-3"><div class="kpi reveal d1"><div class="ic"><i class="bi bi-database-check"></i></div><div class="lbl">Verified history</div><div class="val">{{ data.weeks|length }} weeks</div><div class="sub">{{ data.weeks[0][0].strftime('%d-%b') }} to {{ data.weeks[-1][1].strftime('%d-%b-%Y') }} · complete weeks of orders</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi {{ 'good' if t.accuracy >= 70 else 'warn' }} reveal d2"><div class="ic"><i class="bi bi-bullseye"></i></div><div class="lbl">Tested accuracy (all products)</div><div class="val">{{ t.accuracy }}%</div><div class="sub">on the last {{ test_weeks }} known weeks, predicted from the weeks before</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi reveal d3"><div class="ic"><i class="bi bi-graph-up-arrow"></i></div><div class="lbl">Forecast next {{ horizon }} weeks</div><div class="val">{{ ok|sum(attribute='total')|inr }} pkts</div><div class="sub">80% range {{ ok|sum(attribute='total_low')|inr }}–{{ ok|sum(attribute='total_high')|inr }} · ≈ ₹ {{ t.value|inr }}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi {{ 'bad' if alerts else 'good' }} reveal d4"><div class="ic"><i class="bi bi-box-seam"></i></div><div class="lbl">Materials to order</div><div class="val">{{ alerts|length }}</div><div class="sub">{{ alerts|selectattr('status','equalto','SHORT NOW')|list|length }} already short for the order backlog</div></div></div>
+</div>
+{% if data.gap_note %}<div class="note mb-3"><i class="bi bi-info-circle"></i> {{ data.gap_note }}</div>{% endif %}
+<div class="note mb-3"><i class="bi bi-exclamation-triangle"></i> Only {{ data.weeks|length }} weeks of history: festival peaks and other seasonal patterns cannot be learnt yet. Plan with the range, not only the middle value.</div>
+
+<div class="fc-tabs mb-3"><a class="{{ 'on' if sel == 'ALL' }}" href="{{ url_for('forecast.index') }}">All products</a>
+{% for pid, f in prods.items() %}<a class="{{ 'on' if sel == pid }}" href="{{ url_for('forecast.index', product=pid) }}">{{ f.product_name }}</a>{% endfor %}</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-xl-7"><div class="panel h-100 reveal"><div class="ph"><h2><i class="bi bi-graph-up-arrow"></i>Prediction</h2></div><div class="pb"><div class="js-chart" data-chart="forecast"></div></div></div></div>
+  <div class="col-xl-5"><div class="panel h-100 reveal d2"><div class="ph"><h2><i class="bi bi-clipboard-check"></i>How it was tested</h2></div><div class="pb"><div class="js-chart" data-chart="test"></div>
+  <p class="muted mt-2 mb-0" style="font-size:12.5px">Each model was given only the weeks before the test and asked to predict the last {{ test_weeks }} weeks. Accuracy = 100% − WAPE (total absolute error ÷ total actual). The model that tested best is used for each product; because it is chosen on these same weeks, real accuracy may be a little lower.</p></div></div></div>
+</div>
+
+<div class="panel mb-3 reveal"><div class="ph"><h2><i class="bi bi-table"></i>Model test results by product</h2></div><div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Product</th>
+{% for k, m in models.items() %}<th class="num">{{ m[0] }}<div class="muted" style="font-weight:400;font-size:11px">error (WAPE %)</div></th>{% endfor %}<th class="num">Tested accuracy</th><th class="num">Last {{ horizon }} weeks</th><th class="num">Forecast</th><th class="num">80% range</th><th class="num">Change</th></tr></thead><tbody>
+{% for pid, f in prods.items() %}<tr class="{{ 'best' if pid == sel }}"><td class="nw"><a href="{{ url_for('forecast.index', product=pid) }}">{{ f.product_name }}</a></td>
+{% if f.ok %}{% for k in models %}<td class="num">{% if k == f.model %}<b>{{ f.tested[k].wape }}</b> ✓{% else %}{{ f.tested[k].wape }}{% endif %}</td>{% endfor %}
+<td class="num"><span class="st st-{{ 'green' if f.accuracy >= 70 else ('amber' if f.accuracy >= 50 else 'red') }}">{{ f.accuracy }}%</span></td><td class="num">{{ f.recent|inr }}</td><td class="num"><b>{{ f.total|inr }}</b></td><td class="num">{{ f.total_low|inr }}–{{ f.total_high|inr }}</td><td class="num">{{ '%+.1f'|format(f.trend_pct) if f.trend_pct is not none else '-' }}%</td>
+{% else %}<td colspan="{{ models|length + 5 }}" class="muted">{{ f.reason }}</td>{% endif %}</tr>{% endfor %}
+</tbody></table></div></div>
+
+<div class="panel reveal"><div class="ph"><h2><i class="bi bi-box-seam"></i>Material outlook</h2><span class="muted" style="font-size:12px">stock &amp; orders verified · run-out predicted</span></div>
+<div class="pb muted" style="font-size:12.5px;border-bottom:1px solid var(--line)">Usage per day = forecast packets × BOM quantity per packet. Material already needed for verified orders (the production plan) is taken off first. Order-by date = run-out date − supplier lead time.</div>
+<div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Material</th><th class="num">Stock</th><th class="num">On order</th><th class="num">Needed for backlog</th><th class="num">Use/day</th><th class="num">Days of cover</th><th class="num">Range</th><th>Runs out</th><th>Order by</th><th>Status</th><th class="num">Suggested buy</th></tr></thead><tbody>
+{% for r in inv.rows %}<tr><td>{{ r.rm_name }} <span class="muted">({{ r.uom }})</span></td><td class="num">{{ r.stock|inr(1) }}</td><td class="num">{{ r.on_order|inr(1) }}</td><td class="num">{{ r.backlog_need|inr(1) }}</td><td class="num">{{ r.daily|inr(2) }}</td>
+<td class="num">{{ r.days_cover if r.days_cover is not none else '-' }}</td><td class="num">{{ r.days_worst }}–{{ r.days_best }}</td><td>{{ r.runout.isoformat()|d if r.runout else '-' }}</td><td>{{ r.order_by.isoformat()|d if r.order_by else '-' }}</td>
+<td><span class="st st-{{ {'SHORT NOW':'red','ORDER NOW':'red','ORDER SOON':'amber','OK':'green'}[r.status] }}">{{ r.status }}</span></td><td class="num">{{ r.buy|inr if r.buy else '-' }}</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endif %}
+<script type="application/json" id="fc-charts">{{ charts|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/minichart.js') }}"></script><script src="{{ url_for('static', filename='js/forecast.js') }}"></script>{% endblock %}

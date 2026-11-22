@@ -46,10 +46,10 @@ def create_app(config_overrides=None):
 
     from routes import auth, dashboard, modules, admin
     from routes import customers, suppliers, products, orders, purchases, production, inventory, billing, payments
-    from routes import costing, market as market_routes, livefeed, audit as audit_routes, reports as reports_routes, assistant as assistant_routes
+    from routes import costing, market as market_routes, livefeed, audit as audit_routes, reports as reports_routes, assistant as assistant_routes, forecast as forecast_routes
     for bp in (auth.bp, dashboard.bp, modules.bp, admin.bp, customers.bp, suppliers.bp, products.bp, orders.bp, purchases.bp,
                production.bp, inventory.bp, billing.bp, payments.bp, costing.bp, market_routes.bp, livefeed.bp,
-               audit_routes.bp, reports_routes.bp, assistant_routes.bp):
+               audit_routes.bp, reports_routes.bp, assistant_routes.bp, forecast_routes.bp):
         app.register_blueprint(bp)
 
     @app.route("/")

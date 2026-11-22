@@ -37,6 +37,7 @@ MODULES = {
     "audit": ("Audit", "shield-check", "Control", "BOM variance, wastage, stock count differences and GST reconciliation.", 6),
     "reports": ("Reports", "file-earmark-bar-graph", "Control", "Sales, production, stock, GST and receivables reports with export.", 6),
     "assistant": ("AI Assistant", "stars", "Overview", "Ask business questions in plain English; answered from BIZORA's own data within your role.", 8),
+    "forecast": ("Forecasts", "graph-up-arrow", "Control", "Tested sales forecasts and material run-out predictions.", 9),
 }
 # Built screens and their main page; modules not listed here still show the "coming in Phase N" page.
 MODULE_ENDPOINTS = {"orders": "orders.index", "customers": "customers.index", "billing": "billing.index", "production": "production.index",
@@ -44,7 +45,7 @@ MODULE_ENDPOINTS = {"orders": "orders.index", "customers": "customers.index", "b
                     "suppliers": "suppliers.index", "payments": "payments.index",
                     "costing": "costing.index", "market": "market.index", "livefeed": "livefeed.index",
                     "audit": "audit.index", "reports": "reports.index",
-                    "assistant": "assistant.index"}
+                    "assistant": "assistant.index", "forecast": "forecast.index"}
 
 # action permissions used by Phase 4 (in addition to <module>.view / <module>.edit)
 ORDER_VERIFY = "orders.verify"            # verify or cancel any open order
@@ -70,19 +71,19 @@ def _edit(*mods):
 AUDIT_APPROVE = "audit.approve_adjustment"   # approve & post stock-count differences
 
 ROLE_PERMISSIONS = {
-    ADMIN: _ALL_DASH | _view(*MODULES) | (_edit(*MODULES) - {"livefeed.edit", "assistant.edit"})
+    ADMIN: _ALL_DASH | _view(*MODULES) | (_edit(*MODULES) - {"livefeed.edit", "assistant.edit", "forecast.edit"})
            | {ADMIN_USERS, ADMIN_SECURITY_LOG, ORDER_VERIFY, PRODUCTION_ISSUE, PURCHASE_RECEIVE, SUPPLIER_PAY, MARKET_MAPPING, AUDIT_APPROVE},
     SALESMAN: {DASH_SALES, DASH_RECEIVABLES}                                   # own territory only (see SCOPED_ROLES)
               | _view("orders", "customers", "bom", "assistant") | _edit("orders") | {ORDER_CANCEL_OWN},
     PRODUCTION: {DASH_PRODUCTION, DASH_INVENTORY, DASH_ACTIVITY}
-                | _view("production", "bom", "inventory", "purchases", "suppliers", "costing", "market", "reports", "orders", "livefeed", "assistant")
+                | _view("production", "bom", "inventory", "purchases", "suppliers", "costing", "market", "reports", "orders", "livefeed", "assistant", "forecast")
                 | _edit("production"),
     STORE: {DASH_PRODUCTION, DASH_INVENTORY, DASH_ACTIVITY}
-           | _view("inventory", "purchases", "suppliers", "production", "bom", "market", "livefeed", "reports", "assistant")
+           | _view("inventory", "purchases", "suppliers", "production", "bom", "market", "livefeed", "reports", "assistant", "forecast")
            | _edit("inventory", "purchases") | {PRODUCTION_ISSUE, PURCHASE_RECEIVE},
     ACCOUNTANT: {DASH_SALES, DASH_INVENTORY, DASH_RECEIVABLES, DASH_ACTIVITY}
                 | _view("orders", "customers", "billing", "payments", "costing", "market", "audit", "reports", "purchases", "suppliers",
-                        "inventory", "bom", "livefeed", "assistant")
+                        "inventory", "bom", "livefeed", "assistant", "forecast")
                 | _edit("billing", "payments", "costing", "market") | {SUPPLIER_PAY, AUDIT_APPROVE},
     AUDITOR: _ALL_DASH                                                          # sees everything, changes nothing
              | _view(*MODULES) | {ADMIN_SECURITY_LOG},

@@ -17,16 +17,18 @@
     <div class="chat" id="chat" aria-live="polite">
       <div class="welcome" id="welcome" {% if msgs %}hidden{% endif %}>
         <h2>Hi {{ user.full_name.split()[0] }}, what would you like to know?</h2>
-        <p class="muted">I understand plain English, periods like <i>today</i>, <i>last month</i> or <i>October</i>, and names of products, materials and customers.</p>
+        <p class="muted">Ask in English, Tanglish (<i>indha maasam sales evlo?</i>) or Tamil (<i>இன்றைய விற்பனை எவ்வளவு?</i>). Follow-ups work too: <i>what about yesterday?</i>, <i>only Coimbatore</i>. Answers are in English: verified facts, tested predictions and suggested actions are always shown separately.</p>
         <div class="chips" id="examples">{% for e in examples %}<button type="button" class="chip" data-q="{{ e }}">{{ e }}</button>{% endfor %}</div>
       </div>
     </div>
     <form class="ask" id="ask" autocomplete="off">
       <input class="form-control" id="q" name="q" maxlength="500" placeholder="Ask BIZORA… e.g. Who are my top 5 customers?" aria-label="Your question" required>
+      <select class="form-select voice-lang" id="voice-lang" hidden aria-label="Voice language" title="Voice language"><option value="en-IN">English</option><option value="ta-IN">தமிழ்</option></select>
+      <button type="button" class="btn btn-outline-secondary mic" id="mic" hidden title="Speak your question. Your browser's speech service (Google in Chrome) turns speech into text; BIZORA only receives the text." aria-label="Speak your question"><i class="bi bi-mic"></i></button>
       <button class="btn btn-accent" id="send"><i class="bi bi-send"></i><span class="d-none d-sm-inline"> Ask</span></button>
     </form>
   </section>
 </div>
 <script type="application/json" id="chat-data">{{ dict(conversation_id=conv.id if conv else None, messages=msgs, ask_url=url_for('assistant.ask'))|tojson }}</script>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='js/assistant.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/minichart.js') }}"></script><script src="{{ url_for('static', filename='js/assistant.js') }}"></script>{% endblock %}

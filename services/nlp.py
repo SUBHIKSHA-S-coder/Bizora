@@ -94,6 +94,18 @@ TRAINING = {
         "how is the business doing", "business summary", "give me an overview", "summary of today", "key numbers",
         "how are we doing", "dashboard summary", "what is happening in the business", "overall performance", "quick update",
     ],
+    "sales_forecast": [
+        "what will we sell next month", "sales forecast", "predict sales for the next 4 weeks", "forecast demand for murukku",
+        "expected sales next week", "how much will we sell", "future sales", "demand forecast", "projected sales",
+        "next month sales prediction", "will sales go up", "estimate next month revenue", "how accurate is the forecast",
+        "predict demand", "forecast for potato chips", "next month sales how much", "sales forecast next month",
+    ],
+    "inventory_forecast": [
+        "when will potato run out", "which materials will run out soon", "stock out prediction", "how many days will our oil last",
+        "predict raw material requirement", "material needed next month", "days of cover for raw materials", "which material finishes first",
+        "inventory prediction", "future material requirement", "when will we run out of stock", "material run out date",
+        "how long will the stock last", "predict inventory needs", "potato when run out",
+    ],
     "help": [
         "help", "what can you do", "what can i ask", "how do i use this", "what questions can you answer", "show examples",
         "what do you know", "capabilities",
@@ -321,10 +333,55 @@ def find_customer(text, customers):
     return best if score >= 0.82 else None
 
 
-def understand(text, today, products=(), materials=(), customers=()):
-    """Everything the engine needs to know about a question."""
-    text = (text or "").strip()[:500]
-    blocked = safety(text)
+FOLLOW_RE = re.compile(r"^(and|also|what about|how about|same for|same|then|only|just|but|now|ok|okay)\b|^(for|in|on|of)\b", re.I)
+PERIOD_WORDS = re.compile(r"\b(today|yesterday|this|last|next|past|week|month|year|days?|so far|all time|overall|ever|till date|"
+                          + "|".join(sorted(MONTHS, key=len, reverse=True)) + r"|\d+(st|nd|rd|th)?|only|just|what about|how about|and|also|same|for|in|on|of|"
+                          r"then|but|now|ok|okay)\b", re.I)
+CONTEXT_KEYS = ("intent", "start", "end", "period", "explicit_period", "products", "materials", "customer", "city", "top")
+
+
+def find_city(text, cities):
+    t = " " + _norm(text) + " "
+    for c in sorted(cities, key=len, reverse=True):
+        if f" {_norm(c)} " in t:
+            return c
+    return None
+
+
+def _strip(text, names):
+    t = " " + _norm(text) + " "
+    for n in sorted(names, key=len, reverse=True):
+        n = _norm(n)
+        if n:
+            t = t.replace(f" {n} ", " ")
+            for w in n.split():
+                if len(w) >= 4:
+                    t = re.sub(rf"\b{re.escape(w)}\w*\b", " ", t)
+    return PERIOD_WORDS.sub(" ", t)
+
+
+def _residual_in_domain(text, names):
+    """Does the question carry its own topic, once periods, names and follow-up words are taken out?"""
+    t = " " + _norm(text) + " "
+    for n in sorted(names, key=len, reverse=True):
+        n = _norm(n)
+        if n:
+            t = t.replace(f" {n} ", " ")
+            for w in n.split():
+                if len(w) >= 4:
+                    t = re.sub(rf"\b{re.escape(w)}\w*\b", " ", t)
+    t = PERIOD_WORDS.sub(" ", t)
+    return in_domain(t)
+
+
+def understand(text, today, products=(), materials=(), customers=(), cities=(), context=None):
+    """Everything the engine needs to know about a question. `context` = what the previous answered question was about."""
+    from . import lang
+    raw = (text or "").strip()[:500]
+    text, language, changed = lang.normalise(raw)
+    blocked = safety(raw) or safety(text)
+    if not blocked and (lang.write_in_tamil(raw) or (language != "english" and re.search(r"\b(delete|cancel|change|update|remove|approve)\b", text))):
+        blocked = "write_request"
     intent, conf, probs = MODEL.predict(text)
     start, end, label, explicit = parse_period(text, today)
     scored = [(s, i) for s, i in find_items(text, products) + find_items(text, materials)]
@@ -343,9 +400,51 @@ def understand(text, today, products=(), materials=(), customers=()):
         intent = "outstanding"
     if intent == "item_stock" and not (prods or mats):
         intent = "low_stock"
+    city = find_city(text, cities) if cities else None
     alternatives = sorted(((k, round(v, 3)) for k, v in probs.items() if k != intent), key=lambda x: -x[1])[:2]
     understood = conf >= CONFIDENCE_MIN and (intent in SMALL_TALK or in_domain(text) or prods or mats or cust)
-    return dict(text=text, intent=blocked or (intent if understood else "unknown"), model_intent=intent,
-                confidence=round(conf, 3), blocked=blocked, alternatives=alternatives,
-                start=start, end=end, period=label, explicit_period=explicit, top=top_n(text),
-                products=prods, materials=mats, customer=cust)
+    u = dict(text=text, original=raw, language=language, normalised=changed, intent=blocked or (intent if understood else "unknown"),
+             model_intent=intent, confidence=round(conf, 3), blocked=blocked, alternatives=alternatives,
+             start=start, end=end, period=label, explicit_period=explicit, top=top_n(text), top_given=bool(re.search(r"\b(top|best|first)\s+\w+", text.lower())),
+             products=prods, materials=mats, customer=cust, city=city, followup=None)
+    if context and not blocked and context.get("intent"):
+        _apply_context(u, context, text, [n for _, n in products] + [n for _, n in materials] + [n for _, n in customers] + list(cities))
+    return u
+
+
+WEAK_TOPIC = {"customer", "product", "item", "thing"}
+
+
+def _apply_context(u, ctx, text, names):
+    """Follow-up questions: 'what about yesterday?', 'and for murukku?', 'only Coimbatore customers', 'and top customers?'."""
+    cue = bool(FOLLOW_RE.search(text))
+    new_info = u["explicit_period"] or u["products"] or u["materials"] or u["customer"] or u["city"] or u["top_given"]
+    words = tokens(_strip(text, names))
+    residual = " ".join(w for w in words if w not in WEAK_TOPIC)
+    own_topic = in_domain(residual) or bool({"top", "best"} & set(words) and WEAK_TOPIC & set(words))     # "and top customers?"
+    model_new = own_topic and u["intent"] not in ("unknown", ctx["intent"]) and u["confidence"] >= 0.75
+    if not cue and (own_topic or not new_info or (u["intent"] not in ("unknown", ctx["intent"]) and u["confidence"] >= 0.9)):
+        return                                                         # a complete new question
+    if model_new:                                                      # "and top customers?" - new topic, same period / city
+        u["followup"] = "new question, same period and filters"
+    else:                                                              # "what about yesterday?" - same question, new details
+        u["intent"], u["confidence"] = ctx["intent"], max(u["confidence"], 0.9)
+        if not (u["products"] or u["materials"]):
+            u["products"], u["materials"] = list(ctx.get("products") or []), list(ctx.get("materials") or [])
+        if not u["customer"]:
+            u["customer"] = ctx.get("customer")
+        if not u["top_given"]:
+            u["top"] = ctx.get("top") or u["top"]
+        u["followup"] = "same question, changed details"
+    if not u["explicit_period"] and ctx.get("start"):
+        u["start"], u["end"] = date.fromisoformat(ctx["start"]), date.fromisoformat(ctx["end"])
+        u["period"], u["explicit_period"] = ctx.get("period"), bool(ctx.get("explicit_period"))
+    if not u["city"]:
+        u["city"] = ctx.get("city")
+
+
+def context_of(u):
+    c = {k: u.get(k) for k in CONTEXT_KEYS}
+    c["start"] = u["start"].isoformat() if u.get("start") else None
+    c["end"] = u["end"].isoformat() if u.get("end") else None
+    return c

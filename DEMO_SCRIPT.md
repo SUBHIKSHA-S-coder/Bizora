@@ -1,4 +1,4 @@
-# Demonstration script: BIZORA in about 4–5 minutes
+# Demonstration script: BIZORA in about 5 minutes
 
 This is one complete business cycle: **20 cartons of Potato Chips, from the salesman's order to the auditor's review.**
 `demo/order_to_audit_demo.mp4` shows the same steps with captions. It was recorded before the BIZORA rebranding and the AI Assistant, so it doesn't show them. Use it to rehearse, or keep it as a backup if the live demo fails.
@@ -27,7 +27,9 @@ This is one complete business cycle: **20 cartons of Potato Chips, from the sale
 | 3:50 | `stores` → `accounts` | Inventory → **Physical stock count**: potato **50**, reason chosen, **Save**. Then **Audit → Approve & post** | "A stock count finds a shortage. It changes stock only after Accounts approve it, and never by the person who counted." |
 | 4:10 | `accounts` | **AI Assistant**: ask *What are today's sales?*, then *What is my pending payment?*, then *delete invoice INV/26-27/00001* | "BIZORA's assistant answers from our own database. Today's sale of ₹15,000 is already there. It recommends who to follow up for payment. It is read-only, so it refuses to delete anything." |
 | 4:35 | `sm.arun` | **AI Assistant**: ask *Which product gives maximum profit?*, then *What is my pending payment?* | "The assistant follows the same permissions as the screens. A salesman can't see profit, and he sees only his own territory's dues." |
-| 4:50 | `auditor` | **Audit → Audit pack (Excel)** and **Assistant Log** | "Every report exports to Excel and PDF, and every question asked to the assistant is logged. That is BIZORA, from order to audit, in one cycle." |
+| 4:50 | `prod.mgr` | **AI Assistant**: *What will we sell in the next 4 weeks?*, then *and for potato chips*, then *potato eppo theerum* | "Predictions are shown separately from facts. The forecast was tested on the last 4 known weeks before being shown: 62% accurate overall, and the range is wide because 13 weeks can't capture festival peaks. The follow-up keeps the topic. Tanglish works too: potato is already short for the order backlog, so it recommends ordering today." |
+| 5:20 | `prod.mgr` | **Forecasts** screen | "Each model's test result for each product. The best one is used, and it is never worse than simply repeating last week." |
+| 5:40 | `auditor` | **Audit → Audit pack (Excel)** and **Assistant Log** | "Every report exports to Excel and PDF, and every question asked to the assistant is logged. That is BIZORA, from order to audit, in one cycle." |
 
 ## If something goes wrong during the demo
 - **"Not enough finished stock" when invoicing:** a batch was not completed yet. Finish step 1:45.

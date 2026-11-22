@@ -321,7 +321,7 @@ class Sessions(Base):
 BUILT_URLS = {"orders": "/orders/", "customers": "/customers/", "billing": "/billing/", "production": "/production/", "bom": "/products/",
               "inventory": "/inventory/", "purchases": "/purchases/", "suppliers": "/suppliers/", "payments": "/payments/",
               "costing": "/costing/", "market": "/market/", "livefeed": "/live-feed/", "audit": "/audit/", "reports": "/reports/",
-              "assistant": "/assistant/"}
+              "assistant": "/assistant/", "forecast": "/forecast/"}
 URL_MODULE = {v: k for k, v in BUILT_URLS.items()}
 
 

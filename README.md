@@ -1,12 +1,13 @@
 # BIZORA – Smart Manufacturing Management System
 
-*Intelligent Manufacturing & Business Management* (formerly the Order-to-Audit Management System), Phases 2 to 8.
+*Intelligent Manufacturing & Business Management* (formerly the Order-to-Audit Management System), Phases 2 to 9.
 
 * **Phase 2:** web application, secure sign-in, role-based access.
 * **Phase 3:** ERP layout and a live dashboard built from real SQL.
 * **Phase 4:** business transactions: customers and suppliers, products and BOM, sales orders, purchase orders and GRN, production, stock ledgers, GST invoice and dispatch, payments.
 * **Phase 5:** costing (cost per packet, overheads, margins); real Agmarknet market prices with source and date; genuine supplier invoice rates; the simulated live feed connected to the app.
 * **Phase 6:** Audit page (the eight audit checks), 22 reports with Excel / PDF / CSV export, a monthly audit pack, physical stock counts with approved adjustments, and a PDF tax invoice.
+* **Phase 9:** conversational intelligence and predictive analytics. Follow-up questions; Tamil and Tanglish questions; charts in answers; tested sales forecasts with ranges; BOM-based material run-out prediction; a Forecasts screen; optional voice input; an optional LLM summary (off by default). Every forecast answer keeps **Verified facts**, **Predictions** and **Recommendations** apart.
 * **Phase 8:** BIZORA rebranding and the **AI Business Assistant**: plain-English questions answered from the BIZORA database, within each role's permissions.
 * **Phase 7:** final end-to-end testing (every role, order-to-invoice, production-to-inventory, partial payments, shortages and adjustments), separate online tests for real market prices, a command to export every report, and the demonstration (`DEMO_SCRIPT.md` and a captioned walkthrough video in `demo/`).
 
@@ -44,6 +45,44 @@ set DATA_GOV_IN_API_KEY=your-key
 python app.py
 ```
 The key is read only from the environment; it is never stored in the project or the database.
+
+## Phase 9: conversational intelligence and predictive analytics
+**Three kinds of statement, always kept apart in an answer**
+
+| Section | What it contains | Where it comes from |
+|---|---|---|
+| **Verified facts** (green) | Figures read from the database: sales, stock, balances, history | Read-only SQL on the ledgers and documents |
+| **Prediction** (orange, dashed) | Forecasts, always with an 80% range and the accuracy measured in a test | The forecasting models, tested before use |
+| **Recommendations** (blue) | Suggested actions: what to order and by when, who to follow up, what to plan | Rules applied to the facts and predictions. The decision stays with the user |
+
+**Sales forecasting (`services/forecast.py`, Forecasts screen, or ask *What will we sell in the next 4 weeks?*)**
+* **Demand** = packets ordered per product per complete week (cancelled orders excluded). The dataset gives 13 weeks: 01-Aug to 30-Oct-2026. A gap of more than 2 weeks with no orders is treated as *missing data*, not as zero sales.
+* **Four models:** naive (repeat last week), 4-week moving average, linear trend, and Holt's exponential smoothing.
+* **Test before use:** each model is trained on the first 9 weeks and predicts the last 4 weeks (03-Oct to 30-Oct). Error is measured as WAPE, and accuracy = 100% − WAPE. The best-tested model is used for each product, and its accuracy is reported next to the naive baseline. A test makes sure the models never see the test weeks.
+* **Result on this dataset:** 62.2% overall; by product, from 42% (Mixture 500 g) to 79% (Murukku 200 g). October contains a demand spike that 13 weeks of history cannot predict. BIZORA shows this accuracy and a wide range instead of hiding it. Because the model is chosen on the same test weeks, real accuracy may be a little lower.
+* **Forecast:** the next 4 weeks after the last complete week, with an 80% range (± 1.28 × the test RMSE, widening with the horizon, never below zero).
+
+**Inventory prediction (ask *Which materials will run out soon?* or *When will potato run out?*)**
+* Material use per day = forecast packets × BOM quantity per packet.
+* Material already needed for verified orders (the production plan) is taken off stock + open purchase orders first.
+* This gives days of cover (with a range), a run-out date, an order-by date (run-out − supplier lead time) and a suggested quantity.
+
+**Conversations**
+* **Follow-ups:**
+  - *What are today's sales?* → *what about yesterday?* → *and for murukku?* → *only Coimbatore customers* → *and top customers?*
+  - Each follow-up keeps the period, products and city it didn't change.
+  - Context is kept per conversation and never shared between users.
+  - A salesman naming a city outside his territory is refused.
+* **Tamil and Tanglish:**
+  - *indha maasam sales evlo?*, *yaarukku payment pending?*, *potato eppo theerum*, *இன்றைய விற்பனை எவ்வளவு?*, *உருளைக்கிழங்கு எப்போது தீரும்?*
+  - Questions are rewritten word by word with the lists in `services/lang.py`, and the rewritten question is shown under *How I answered*. Unknown Tamil words are dropped, never guessed.
+  - Answers are in English. Safety rules work in all three languages: *invoice delete pannu* and *இந்த ஆர்டரை நீக்கு* are refused.
+* **Charts in answers:** small SVG bar, horizontal bar and line charts (`static/js/minichart.js`). They need no library and work offline.
+* **Voice input (optional):** a microphone button with English or Tamil (ta-IN). It appears only in browsers with speech recognition (Chrome, Edge). Chrome sends the audio to Google's speech service; BIZORA receives only the text.
+* **LLM summary (optional, off by default):** set `BIZORA_LLM=anthropic` and `ANTHROPIC_API_KEY`, and optionally `BIZORA_LLM_MODEL` (default `claude-haiku-5-5`).
+  - The model only rewrites the verified answer into 2–3 sentences.
+  - Its text is rejected if it contains any number that is not in the verified answer.
+  - When it is on, answer text is sent to the provider. Without a key or internet, nothing changes.
 
 ## Phase 8: BIZORA AI Business Assistant
 Open **AI Assistant** in the sidebar (every role has it) and type a question, or click one of the suggested questions.
@@ -152,7 +191,7 @@ python export_reports.py --month 2026-10             REM every report + audit pa
 - **Safe with the live feed.** `live_feed.py` now re-reads stock from the database and locks it before each event, so the app and the feed never overwrite each other.
 - **Backup:** `backups/order_to_audit_original.db` stays byte-identical to the original.
 
-## Tests: 166 offline + 6 online
+## Tests: 197 offline + 6 online
 | File | Tests | Covers |
 |---|---|---|
 | `tests/test_live_prices.py` | 8 | Original offline tests, unchanged |
@@ -162,6 +201,7 @@ python export_reports.py --month 2026-10             REM every report + audit pa
 | `tests/test_phase6.py` | 25 | Every reference figure above; report, export, audit-pack, invoice-PDF and stock-count access for every role; Excel totals are formulas and (where LibreOffice is installed) recalculate with no errors; PDFs valid; CSV totals; stock count → approve → ledger, once only, never by the counter, never negative; invalid counts save nothing; exports never write |
 | `tests/test_phase7.py` | 11 | End-to-end demo scenario, shortage → adjustment → purchase → production, partial payments, all roles × key actions, reports and exports after the cycle, `export_reports.py` |
 | `tests/test_phase8.py` | 33 | BIZORA branding on every screen and document. NLP: the 7 example questions, 50 unseen paraphrases (98% correct), periods, names, safety rules, off-topic questions. Every answer figure checked against direct SQL. Role permissions and territory. SQL validator and authorizer. Asking never changes business data. CSRF, sign-in and input limits. No HTML injection. Per-user history. Assistant log. Answers follow new transactions |
+| `tests/test_phase9.py` | 31 | Weekly demand equals the orders. Models on known series. **Hold-out never sees the test weeks** (changing them doesn't change the predictions). Best model chosen; never worse than naive; ranges valid. Too little history refused; a data gap is missing, not zero. Forecasting writes nothing. Material use = forecast × BOM; status, run-out and order-by rules; receiving stock moves the run-out date. Facts, predictions and recommendations kept apart. Forecast permissions per role. Follow-ups checked against SQL (period, product, city, topic change, no leaking between users or conversations, territory). 19 Tamil and Tanglish questions; same answers as English; safety rules in Tamil. Chart data consistent and safe. LLM off by default; invented numbers rejected; failures fall back. Forecast screen and voice controls |
 | `tests_online/test_market_online.py` | 6 | Real Agmarknet API (needs `DATA_GOV_IN_API_KEY` and internet; run separately) |
 
 ---
