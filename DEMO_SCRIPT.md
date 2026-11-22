@@ -1,37 +1,42 @@
-# Demonstration script: BIZORA in about 5 minutes
+# Demo video script: section 5 benchmark in 8 minutes
 
-This is one complete business cycle: **20 cartons of Potato Chips, from the salesman's order to the auditor's review.**
-`demo/order_to_audit_demo.mp4` shows the same steps with captions. It was recorded before the BIZORA rebranding and the AI Assistant, so it doesn't show them. Use it to rehearse, or keep it as a backup if the live demo fails.
+The nine steps run in order, as the problem statement asks. The mobile salesman view and the desktop admin view both appear. Target length is **7:30**, which leaves 30 seconds of slack under the 8-minute limit.
 
-## Before you record (5 minutes)
-1. `python reset_database.py`: restores the original data. Your current file is saved in `backups/` first.
-2. `python app.py`, then open http://127.0.0.1:5000.
-3. **Saves time:** open a separate browser window for each role and sign in once in each. Each window keeps its own sign-in. In Chrome, use one normal window, one incognito window and a second Chrome profile. You can also sign out and in again; every step below names the account to use. The password is `Demo@2026` for all accounts.
-4. Zoom the browser to 110–125% so the text is readable in the recording.
-5. Recording on Windows: **Win + Alt + R** starts and stops the Xbox Game Bar recorder. OBS Studio also works. Speak the "Say" lines below.
+## Before recording
+1. Start from clean benchmark data:
+   * PowerShell: `Remove-Item instance\bizora_benchmark.db -ErrorAction Ignore; $env:HOST="0.0.0.0"; python wsgi.py`
+   * Docker: `docker compose down -v; docker compose up --build`
+2. **Desktop:** Chrome window at 1366×768 or larger, zoom 100%. Use a separate Chrome profile or an incognito window for each role you switch to, so the logins do not log each other out.
+3. **Mobile:** either a real phone on the same Wi-Fi (`http://<PC IP>:5000`), or Chrome DevTools device mode set to *iPhone 12 Pro* (390 px). A real phone is more convincing for offline: switch on aeroplane mode.
+4. Keep `benchmark_results.md` open in a tab for the closing shot.
+5. Record at 1080p. Speak over each step: say the expected number, then point at it.
 
-## The run sheet
-| Time | Sign in as | Click | Say |
+## Timeline
+
+| Time | Who / view | Do | Point at |
 |---|---|---|---|
-| 0:00 | – | Login page | "This is an Order-to-Audit system for a small snack factory. Each of six roles sees only its own work, and the server enforces this, not just the menu." |
-| 0:15 | `sm.arun` | **Sales Orders → New order**. Customer: *Bharath Super Market, Coimbatore*. Enter **20** cartons in the Potato Chips 100 g row. **Create order** | "The salesman books 20 cartons, which is 600 packets at ₹25. He can only choose customers in his own territory. The order waits for verification." |
-| 0:40 | `admin` | Open the order. Point to **Credit check** and **Stock check**. **Verify order** | "The admin sees the customer's credit and the stock before approving. There are only 179 packets in stock, so the shortfall goes to the production plan." |
-| 1:00 | `prod.mgr` | **Production**. Potato Chips row: 2 batches. **Plan**. Open the first batch | "The plan compares open orders with stock. For each batch the system calculates the BOM: 120 kg potato, 12 litres of oil, spice, pouches and cartons, with the stock on hand." |
-| 1:25 | `stores` | First batch: change *Refined Sunflower Oil* to **12.6**. **Issue materials**. Issue the second batch unchanged | "The store keeper issues what was actually used. The extra 0.6 litres of oil is highlighted, and the auditor will see it later." |
-| 1:45 | `prod.mgr` | First batch: **290** good packets, reason *Sealing rejects*. **Complete batch**. Second batch: 300. **Complete** | "Production records the real output: 10 packets wasted, 96.67% yield. Cost per packet comes from the materials actually issued." |
-| 2:05 | `stores` | **Inventory** → finished goods | "Finished stock went up by 590. Every balance comes from the stock ledger." |
-| 2:15 | `accounts` | **GST Billing & Dispatch**. In the order's row enter vehicle *TN 37 CK 4521*. **Invoice & dispatch**. Then **Download PDF** | "Only verified orders with enough stock can be invoiced. It's an intra-state sale, so CGST is ₹375 and SGST is ₹375, a total of ₹15,750. The dispatch is recorded with the invoice." |
-| 2:45 | `accounts` | **Payments**. Search the invoice. ₹10,000, UPI, UTR. **Save**. Then pay the balance in cash | "A part payment makes the invoice Partially Paid, and the balance is paid in cash. A receipt can never exceed the balance, and UPI needs a reference." |
-| 3:05 | `auditor` | **Audit** (month 2026-10) | "This is the audit page for October. Material used above the BOM is ₹20,481. Yield is 95.87%. Output GST is ₹1,01,329 against ₹75,128 of input GST. Outstanding is ₹23,74,427, of which ₹7,23,097 is overdue. These match the reference figures in the README." |
-| 3:30 | `auditor` | **Reports → Batches with the largest material excess** (this month) → **Transaction Trail** | "Today's batch is in the variance report with its 0.6 litres of extra oil. The trail shows who did each step and when. The auditor can see everything and change nothing." |
-| 3:50 | `stores` → `accounts` | Inventory → **Physical stock count**: potato **50**, reason chosen, **Save**. Then **Audit → Approve & post** | "A stock count finds a shortage. It changes stock only after Accounts approve it, and never by the person who counted." |
-| 4:10 | `accounts` | **AI Assistant**: ask *What are today's sales?*, then *What is my pending payment?*, then *delete invoice INV/26-27/00001* | "BIZORA's assistant answers from our own database. Today's sale of ₹15,000 is already there. It recommends who to follow up for payment. It is read-only, so it refuses to delete anything." |
-| 4:35 | `sm.arun` | **AI Assistant**: ask *Which product gives maximum profit?*, then *What is my pending payment?* | "The assistant follows the same permissions as the screens. A salesman can't see profit, and he sees only his own territory's dues." |
-| 4:50 | `prod.mgr` | **AI Assistant**: *What will we sell in the next 4 weeks?*, then *and for potato chips*, then *potato eppo theerum* | "Predictions are shown separately from facts. The forecast was tested on the last 4 known weeks before being shown: 62% accurate overall, and the range is wide because 13 weeks can't capture festival peaks. The follow-up keeps the topic. Tanglish works too: potato is already short for the order backlog, so it recommends ordering today." |
-| 5:20 | `prod.mgr` | **Forecasts** screen | "Each model's test result for each product. The best one is used, and it is never worse than simply repeating last week." |
-| 5:40 | `auditor` | **Audit → Audit pack (Excel)** and **Assistant Log** | "Every report exports to Excel and PDF, and every question asked to the assistant is logged. That is BIZORA, from order to audit, in one cycle." |
+| **0:00–0:25** | slide or README | "BIZORA: one entry at the source, flowing into stock, production, costing and accounts. Flask + SQLite, PWA for the salesman. All 11 benchmark checks pass." | the two-loop picture in the README |
+| **0:25–0:45** | `supervisor`, desktop | **Inventory** | opening stock: flour 100, oil 30, spice 5, pouches 500, cartons 30, Murukku 50 |
+| **0:45–1:25** | `supervisor` | **Step 1.** Purchases → New: supplier V01, Flour 60 kg @ 45 → *Create purchase order* → enter supplier invoice no. → *Goods received - post GRN* | flour ledger: +60, balance 160, source `PO-0001`; average rate now 43.125 |
+| **1:25–2:05** | `supervisor` | **Step 2.** Production → *Plan* 1 batch of Murukku 200 g → open the run → enter flour 40 kg, oil 10.5 L, spice **1200 g**, pouches and cartons left blank ("issued at output") → *Issue materials* | the spice was entered in grams and converted to 1.2 kg; flour now 120, oil 19.5 |
+| **2:05–2:50** | `supervisor` | **Step 3.** Good packets 188, damaged pouches 6, cartons used 9 → *Complete batch* | banner "Variance beyond 3% tolerance: Cooking oil, Yield"; oil **+5.0% FLAGGED**; yield **−6.0% FLAGGED**; pouches 194 issued, so the balance is **306**; Finished goods **238**; "9 cartons + 8 loose" |
+| **2:50–3:40** | `salesman.a`, **mobile** | **Step 4.** Log in → New order → Retailer A → switch the unit to *packets* → 150 → *Send order*. Optional (+20 s): turn on aeroplane mode first. The order is "saved on this phone"; turn the network back on and it shows "Sent 1 order(s) saved while offline: SO-00001". | under a minute on a phone; the status tracker "Order created → Verified by admin …" |
+| **3:40–4:35** | `admin`, desktop | **Step 5.** Sales Orders → SO-00001 | *Items & stock check*: in stock 238, free 238; *GST if invoiced now*: CGST + SGST |
+| | | *Verify order* → GST Billing & Dispatch → vehicle no. → *Invoice & dispatch* → open the invoice | **₹7,500 + 187.50 + 187.50 = ₹7,875**; GSTIN, HSN 2106, `INV/26-27/00001`; *Download PDF*; *Share on WhatsApp* (signed 7-day link); Finished goods **88** |
+| **4:35–5:25** | `salesman.b`, mobile → `admin` | **Step 6.** Distributor B, 120 packets, send. Admin opens SO-00002. | "**shortage of 32 packets**"; GST preview **IGST ₹300** (Karnataka); *Verify order* works, but the order stays "Stock ready: Waiting" and dispatch is refused. Production → plan shows net need 32 → **1 batch** suggested. |
+| **5:25–5:45** | `admin` | **Step 7.** Payments → INV/26-27/00001 → 4000 → *Save* | Retailer A outstanding **₹3,875**, status Partially Paid |
+| **5:45–6:25** | `supervisor` | **Step 8.** Run PB-00001 → overhead Labour 1200 → *Add*; Power/Gas 600 → *Add* | Run costing: materials 3,435 + packaging 620 + overheads 1,800 = 5,855 ÷ 188 = **₹31.14**; margin ₹18.86. Say: "moving weighted average, flour 43.125; FIFO would give 30.90; run overheads are charged to the run" |
+| **6:25–7:15** | `auditor`, desktop | **Step 9.** Reports, filtered to this month | Stock summary (Check column all OK); Stock ledger (every row names PO / run / invoice); Production report (planned vs actual, FLAGGED); GSTR-1 B2B and GSTR-3B; Sales register; Customer ageing. *Export Excel* on one, *PDF* on another; Audit → *Audit pack (Excel)*. |
+| **7:15–7:30** | `owner`, phone or desktop | Dashboard | Owner summary: today's orders, FG 88, variance alerts (oil +5%, yield −6%), cost per packet 31.14, dues 3,875 |
+| **7:30–7:45** | terminal | `python run_benchmark.py` already run | "ALL 11 CHECKS PASS", and the same checks in `tests/test_benchmark.py` |
 
-## If something goes wrong during the demo
-- **"Not enough finished stock" when invoicing:** a batch was not completed yet. Finish step 1:45.
-- **"Not enough Potato" when issuing:** the 3:50 stock count was approved before production. Reset the database, or raise a purchase order for potato and post the GRN first.
-- **Want to run it again:** stop the app, run `python reset_database.py`, then start the app again.
+## If a step goes wrong while recording
+* A typing mistake on an order: as admin, *Save correction* (it is logged), or *Reject* with a reason the salesman sees.
+* A wrong invoice: *Issue credit note* (`CN/26-27/0001`). An invoice is never deleted.
+* Anything else: stop, delete `instance/bizora_benchmark.db`, restart and record again. The seed rebuilds the same data every time.
+
+## Lines worth saying (problem statement keywords)
+* "Every stock balance comes from the ledger; the stock summary rebuilds opening + receipts − issues ± adjustments = closing."
+* "Packaging is issued when output is recorded, so damaged pouches are counted, not guessed."
+* "Money is calculated in Decimal and rounded per tax line; invoices restart numbering each financial year."
+* "Each role sees only its own screens: the salesman only his territory, the auditor and owner cannot change anything."
