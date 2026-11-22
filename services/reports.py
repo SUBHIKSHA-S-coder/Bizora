@@ -273,6 +273,163 @@ def _(con, p):
                   "amount AS 'Amount', detail AS 'Detail' FROM app_audit_trail WHERE substr(event_time,1,10) BETWEEN ? AND ? ORDER BY id", (p["start"], p["end"]))
 
 
+
+# ====================================================================== Phase 10 - NIT section 4.6 reports
+@report("production_run_report", "Production report - planned vs actual per run", "Production", "range", ("production.view", "audit.view"),
+        "Every completed run: each material's BOM quantity against what was actually used, and expected against actual output. "
+        "FLAGGED = beyond the variance tolerance (ingredients and yield both ways; packaging only when over-used).",
+        totals=("Cost Rs",))
+def _(con, p):
+    cols = ["Batch", "Date", "Product", "Item", "Planned", "Actual", "Unit", "Variance", "Variance %", "Flag", "Cost Rs"]
+    rows = []
+    for (bno,) in con.execute("SELECT batch_no FROM production_batches WHERE actual_output_packets IS NOT NULL AND production_date BETWEEN ? AND ? "
+                              "ORDER BY production_date, batch_no", (p["start"], p["end"])).fetchall():
+        v = T.run_variance(con, bno)
+        b = v["batch"]
+        for l in v["lines"]:
+            rows.append([bno, b["production_date"], b["product_name"], l["rm_name"], l["standard"], l["actual"], l["uom"], l["variance"], l["pct"],
+                         "FLAGGED" if l["flag"] else "", l["cost"]])
+        y = v["yield_"]
+        rows.append([bno, b["production_date"], b["product_name"], "OUTPUT (good packets)", y["expected"], y["actual"], "packets", y["actual"] - y["expected"],
+                     y["pct"], "FLAGGED" if y["flag"] else "", None])
+        if v["extras"] and v["extras"]["damaged_packaging"]:
+            rows.append([bno, b["production_date"], b["product_name"], "Damaged pouches (in pouches used)", None, v["extras"]["damaged_packaging"], "pcs",
+                         None, None, "", None])
+    return cols, rows
+
+
+@report("run_cost_sheet", "Cost per packet by production run", "Costing", "range", ("costing.view", "audit.view"),
+        "Materials and packaging at moving weighted-average cost when issued + labour, power/gas and other overheads recorded for the run, "
+        "divided by good packets. Margin against the selling price.", totals=("Raw materials Rs", "Packaging Rs", "Labour Rs", "Power/Gas Rs", "Other Rs", "Total Rs"))
+def _(con, p):
+    cols = ["Batch", "Date", "Product", "Good packets", "Raw materials Rs", "Packaging Rs", "Labour Rs", "Power/Gas Rs", "Other Rs", "Total Rs",
+            "Cost per packet Rs", "Selling price Rs", "Margin per packet Rs", "Margin %"]
+    rows = []
+    for (bno, d) in con.execute("SELECT batch_no, production_date FROM production_batches WHERE actual_output_packets IS NOT NULL "
+                                "AND production_date BETWEEN ? AND ? ORDER BY production_date, batch_no", (p["start"], p["end"])).fetchall():
+        c = T.run_cost(con, bno)
+        oh = c["overheads"]
+        rows.append([bno, d, c["product"], c["good"], c["ingredients"], c["packaging"], oh.get("Labour", 0), oh.get("Power/Gas", 0), oh.get("Other", 0),
+                     c["total"], c["per_packet"], c["selling_rate"], c["margin"], c["margin_pct"]])
+    return cols, rows
+
+
+def _stock_rows(con, p, ledger, id_col, items_sql, kind_of):
+    out = []
+    opening_types, rec_types, iss_types = ("OPENING",), ("PURCHASE", "PRODUCTION"), ("PRODUCTION ISSUE", "DISPATCH")
+    for it in con.execute(items_sql).fetchall():
+        iid = it[0]
+        before = con.execute(f"SELECT balance_qty FROM {ledger} WHERE {id_col}=? AND txn_date < ? ORDER BY id DESC LIMIT 1", (iid, p["start"])).fetchone()
+        mv = con.execute(f"SELECT txn_type, COALESCE(SUM(qty_in),0), COALESCE(SUM(qty_out),0) FROM {ledger} WHERE {id_col}=? AND txn_date BETWEEN ? AND ? "
+                         "GROUP BY txn_type", (iid, p["start"], p["end"])).fetchall()
+        opening = (before[0] if before else 0) + sum(i - o for t, i, o in mv if t in opening_types)
+        receipts = sum(i for t, i, o in mv if t in rec_types)
+        issues = sum(o for t, i, o in mv if t in iss_types)
+        adj = sum(i - o for t, i, o in mv if t not in opening_types + rec_types + iss_types)
+        close_row = con.execute(f"SELECT balance_qty FROM {ledger} WHERE {id_col}=? AND txn_date <= ? ORDER BY id DESC LIMIT 1", (iid, p["end"])).fetchone()
+        closing = close_row[0] if close_row else 0
+        ok = abs(opening + receipts - issues + adj - closing) < 0.0005
+        out.append([kind_of(it), iid, it[1], it[2], round(opening, 3), round(receipts, 3), round(issues, 3), round(adj, 3), round(closing, 3),
+                    "OK" if ok else "MISMATCH"])
+    return out
+
+
+@report("stock_summary", "Stock summary - raw, packaging and finished goods", "Inventory", "range", ("inventory.view", "audit.view"),
+        "For every item: opening + receipts - issues or sales +/- adjustments = closing, all taken from the stock ledgers. "
+        "'Check' confirms the equation holds for the ledger.")
+def _(con, p):
+    cols = ["Type", "Item ID", "Item", "Unit", "Opening", "Receipts", "Issues / sales", "Adjustments", "Closing", "Check"]
+    rows = _stock_rows(con, p, "raw_material_stock_ledger", "rm_id", "SELECT rm_id, rm_name, uom, category FROM raw_materials ORDER BY category DESC, rm_id",
+                       lambda it: "Packaging" if it[3] == T.PACKAGING else "Raw material")
+    rows += _stock_rows(con, p, "finished_goods_stock_ledger", "product_id", "SELECT product_id, product_name, 'packets' FROM products ORDER BY product_id",
+                        lambda it: "Finished goods")
+    return cols, rows
+
+
+SOURCE = {"OPENING": "Opening balance", "PURCHASE": "Purchase order / goods received", "PRODUCTION ISSUE": "Production run (material issue)",
+          "PRODUCTION": "Production run (output)", "DISPATCH": "Tax invoice (dispatch)", "STOCK ADJUSTMENT": "Approved stock-count adjustment",
+          "CREDIT NOTE RETURN": "Credit note (goods returned)"}
+
+
+@report("stock_ledger", "Stock ledger - every movement with its source document", "Inventory", "range", ("inventory.view", "audit.view"),
+        "All raw material, packaging and finished goods movements in date order. Each row names the document that caused it.")
+def _(con, p):
+    cols = ["Date", "Type", "Item", "Movement", "Source document", "Document no", "In", "Out", "Balance", "Unit"]
+    rows = []
+    for r in con.execute("SELECT l.id, l.txn_date, CASE WHEN m.category=? THEN 'Packaging' ELSE 'Raw material' END, m.rm_name, l.txn_type, l.reference_no, "
+                         "l.qty_in, l.qty_out, l.balance_qty, m.uom FROM raw_material_stock_ledger l JOIN raw_materials m USING(rm_id) "
+                         "WHERE l.txn_date BETWEEN ? AND ?", (T.PACKAGING, p["start"], p["end"])):
+        rows.append((r[1], 0, r[0], [r[1], r[2], r[3], r[4], SOURCE.get(r[4], r[4]), r[5], r[6], r[7], r[8], r[9]]))
+    for r in con.execute("SELECT l.id, l.txn_date, p.product_name, l.txn_type, l.reference_no, l.qty_in, l.qty_out, l.balance_qty FROM finished_goods_stock_ledger l "
+                         "JOIN products p USING(product_id) WHERE l.txn_date BETWEEN ? AND ?", (p["start"], p["end"])):
+        rows.append((r[1], 1, r[0], [r[1], "Finished goods", r[2], r[3], SOURCE.get(r[3], r[3]), r[4], r[5], r[6], r[7], "packets"]))
+    return cols, [x[3] for x in sorted(rows, key=lambda x: (x[0], x[1], x[2]))]
+
+
+@report("sales_by_customer", "Customer-wise sales", "Sales & GST", "range", "billing.view", "Invoices per customer in the period, with today's outstanding.",
+        totals=("Invoices", "Packets", "Taxable Rs", "GST Rs", "Invoice total Rs", "Outstanding now Rs"))
+def _(con, p):
+    return q(con, "SELECT c.customer_name AS 'Customer', c.customer_type AS 'Type', c.state AS 'State', COUNT(DISTINCT i.invoice_no) AS 'Invoices', "
+                  "(SELECT SUM(ii.qty_packets) FROM invoice_items ii JOIN invoices i2 USING(invoice_no) WHERE i2.customer_id=c.customer_id AND i2.invoice_date BETWEEN ? AND ?) AS 'Packets', "
+                  "ROUND(SUM(i.taxable_value),2) AS 'Taxable Rs', ROUND(SUM(i.cgst+i.sgst+i.igst),2) AS 'GST Rs', SUM(i.invoice_total) AS 'Invoice total Rs', "
+                  "(SELECT COALESCE(SUM(balance_due),0) FROM invoices i3 WHERE i3.customer_id=c.customer_id) AS 'Outstanding now Rs' "
+                  "FROM invoices i JOIN customers c USING(customer_id) WHERE i.invoice_date BETWEEN ? AND ? GROUP BY c.customer_id ORDER BY 6 DESC",
+             (p["start"], p["end"], p["start"], p["end"]))
+
+
+@report("gstr1_b2b", "GSTR-1 - B2B invoices (registered customers)", "Sales & GST", "range", "billing.view",
+        "Invoice-wise outward supplies to customers with a GSTIN, in the columns of GSTR-1 table 4. Cancelled invoices appear in the credit-note report.",
+        totals=("Taxable value", "IGST", "CGST", "SGST"))
+def _(con, p):
+    return q(con, "SELECT c.gstin AS 'GSTIN of recipient', c.customer_name AS 'Receiver', i.invoice_no AS 'Invoice number', i.invoice_date AS 'Invoice date', "
+                  "i.invoice_total AS 'Invoice value', c.state_code || '-' || i.place_of_supply AS 'Place of supply', ii.gst_rate AS 'Rate', "
+                  "ROUND(SUM(ii.taxable_value),2) AS 'Taxable value', ROUND(SUM(ii.igst),2) AS 'IGST', ROUND(SUM(ii.cgst),2) AS 'CGST', ROUND(SUM(ii.sgst),2) AS 'SGST' "
+                  "FROM invoices i JOIN invoice_items ii USING(invoice_no) JOIN customers c USING(customer_id) "
+                  "WHERE i.invoice_date BETWEEN ? AND ? AND COALESCE(c.gstin,'') <> '' GROUP BY i.invoice_no, ii.gst_rate ORDER BY i.invoice_date, i.invoice_no",
+             (p["start"], p["end"]))
+
+
+@report("gstr1_b2cs", "GSTR-1 - B2C small (unregistered customers)", "Sales & GST", "range", "billing.view",
+        "Supplies to customers without a GSTIN, summarised by place of supply and rate (GSTR-1 table 7).", totals=("Taxable value", "IGST", "CGST", "SGST"))
+def _(con, p):
+    return q(con, "SELECT c.state_code || '-' || i.place_of_supply AS 'Place of supply', CASE WHEN SUM(ii.igst) > 0 THEN 'Inter-state' ELSE 'Intra-state' END AS 'Type', "
+                  "ii.gst_rate AS 'Rate', ROUND(SUM(ii.taxable_value),2) AS 'Taxable value', ROUND(SUM(ii.igst),2) AS 'IGST', ROUND(SUM(ii.cgst),2) AS 'CGST', "
+                  "ROUND(SUM(ii.sgst),2) AS 'SGST' FROM invoices i JOIN invoice_items ii USING(invoice_no) JOIN customers c USING(customer_id) "
+                  "WHERE i.invoice_date BETWEEN ? AND ? AND COALESCE(c.gstin,'') = '' GROUP BY i.place_of_supply, ii.gst_rate ORDER BY 1", (p["start"], p["end"]))
+
+
+@report("credit_notes", "Credit notes (cancelled invoices)", "Sales & GST", "range", "billing.view",
+        "Invoices cancelled by credit note - GSTR-1 table 9B (CDNR). The original invoices stay in the sales register.",
+        totals=("Taxable Rs", "CGST", "SGST", "IGST", "Total Rs"))
+def _(con, p):
+    return q(con, "SELECT n.cn_no AS 'Credit note', n.cn_date AS 'Date', n.invoice_no AS 'Against invoice', c.customer_name AS 'Customer', "
+                  "COALESCE(c.gstin,'') AS 'GSTIN', n.reason AS 'Reason', CASE WHEN n.goods_returned THEN 'Yes' ELSE 'No' END AS 'Goods returned', "
+                  "n.taxable_value AS 'Taxable Rs', n.cgst AS 'CGST', n.sgst AS 'SGST', n.igst AS 'IGST', n.total AS 'Total Rs' "
+                  "FROM credit_notes n JOIN customers c USING(customer_id) WHERE n.cn_date BETWEEN ? AND ? ORDER BY n.cn_date, n.cn_no", (p["start"], p["end"]))
+
+
+@report("gstr3b", "GSTR-3B summary", "Sales & GST", "range", "billing.view",
+        "3.1(a) outward taxable supplies less credit notes, 4(A) input tax credit from GST-registered suppliers, and the net tax payable by head.")
+def _(con, p):
+    s, e = p["start"], p["end"]
+    o = con.execute("SELECT COALESCE(SUM(taxable_value),0), COALESCE(SUM(igst),0), COALESCE(SUM(cgst),0), COALESCE(SUM(sgst),0) FROM invoices "
+                    "WHERE invoice_date BETWEEN ? AND ?", (s, e)).fetchone()
+    try:
+        n = con.execute("SELECT COALESCE(SUM(taxable_value),0), COALESCE(SUM(igst),0), COALESCE(SUM(cgst),0), COALESCE(SUM(sgst),0) FROM credit_notes "
+                        "WHERE cn_date BETWEEN ? AND ?", (s, e)).fetchone()
+    except Exception:
+        n = (0, 0, 0, 0)
+    itc = con.execute("SELECT COALESCE(SUM(CASE WHEN itc_eligible='Yes' THEN cgst ELSE 0 END),0), COALESCE(SUM(CASE WHEN itc_eligible='Yes' THEN sgst ELSE 0 END),0) "
+                      "FROM purchase_orders WHERE po_date BETWEEN ? AND ? AND status='Received'", (s, e)).fetchone()
+    net = [round(o[i] - n[i], 2) for i in range(4)]
+    return (["Section", "Taxable value", "IGST", "CGST", "SGST"],
+            [["3.1(a) Outward taxable supplies (invoices)", round(o[0], 2), round(o[1], 2), round(o[2], 2), round(o[3], 2)],
+             ["Less: credit notes", -round(n[0], 2), -round(n[1], 2), -round(n[2], 2), -round(n[3], 2)],
+             ["3.1(a) Net outward supplies", *net],
+             ["4(A) Input tax credit (purchases received)", None, 0, round(itc[0], 2), round(itc[1], 2)],
+             ["Tax payable (before set-off rules)", None, net[1], round(net[2] - itc[0], 2), round(net[3] - itc[1], 2)]])
+
+
 # ====================================================================== running
 def latest_month(con):
     last = con.execute("SELECT MAX(d) FROM (SELECT MAX(invoice_date) d FROM invoices UNION ALL SELECT MAX(production_date) FROM production_batches "
@@ -361,6 +518,7 @@ def audit_summary(con, start, end):
                 loss_makers=sheet["totals"]["loss_makers"] if sheet else None, cost_warnings=sheet["warnings"] if sheet else [])
 
 
-PACK = ["gst_summary", "hsn_summary", "sales_register", "purchase_register", "production_yield", "wastage_by_product", "bom_variance",
+PACK = ["gst_summary", "gstr3b", "gstr1_b2b", "gstr1_b2cs", "credit_notes", "hsn_summary", "sales_register", "sales_by_customer", "sales_by_product",
+        "purchase_register", "stock_summary", "stock_ledger", "production_run_report", "run_cost_sheet", "production_yield", "wastage_by_product", "bom_variance",
         "rm_stock_variance", "fg_stock_variance", "purchase_vs_market", "cost_sheet", "customer_ageing", "overdue_invoices", "receipts_register",
         "stock_movement", "rm_valuation", "supplier_payables", "market_cost_basis", "transaction_trail"]
