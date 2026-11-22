@@ -10,6 +10,18 @@ from services import db, security, permissions, auth_service, transactions, mark
 from services.formatting import inr, nice_date
 
 
+def use_business_timezone():
+    """Order, invoice and audit times are the factory's local time. Cloud servers (Render) run on UTC, so the process
+    clock is set to the business time zone (BIZORA_TZ, default Asia/Kolkata). On Windows the PC clock is used as it is."""
+    import os, time
+    os.environ["TZ"] = os.environ.get("BIZORA_TZ", "Asia/Kolkata")
+    if hasattr(time, "tzset"):
+        time.tzset()
+
+
+use_business_timezone()
+
+
 def create_app(config_overrides=None):
     app = Flask(__name__)
     app.config.from_object(Config)
@@ -49,12 +61,20 @@ def create_app(config_overrides=None):
     from routes import costing, market as market_routes, livefeed, audit as audit_routes, reports as reports_routes, assistant as assistant_routes, forecast as forecast_routes
     for bp in (auth.bp, dashboard.bp, modules.bp, admin.bp, customers.bp, suppliers.bp, products.bp, orders.bp, purchases.bp,
                production.bp, inventory.bp, billing.bp, payments.bp, costing.bp, market_routes.bp, livefeed.bp,
-               audit_routes.bp, reports_routes.bp, assistant_routes.bp, forecast_routes.bp):
+               audit_routes.bp, reports_routes.bp, assistant_routes.bp, forecast_routes.bp, orders.api_bp):
         app.register_blueprint(bp)
 
     @app.route("/")
     def home():
         return redirect(url_for("dashboard.index") if g.get("user") else url_for("auth.login"))
+
+    @app.route("/sw.js")
+    def service_worker():
+        """Service worker for offline order entry - served from the site root so it can control /orders/new."""
+        r = app.send_static_file("js/sw.js")
+        r.headers["Service-Worker-Allowed"] = "/"
+        r.headers["Cache-Control"] = "no-cache"
+        return r
 
     @app.route("/health")
     def health():

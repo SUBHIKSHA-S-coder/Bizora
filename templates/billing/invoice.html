@@ -7,8 +7,11 @@
   <a class="btn btn-sm btn-outline-primary" href="{{ url_for('billing.pdf', invoice_no=inv.invoice_no) }}"><i class="bi bi-file-earmark-pdf"></i> Download PDF</a>
   <button type="button" class="btn btn-sm btn-outline-secondary js-print"><i class="bi bi-printer"></i> Print</button>
   {% if disp and disp.delivery_status != 'Delivered' and has_perm('billing.edit') %}<form method="post" data-confirm="Confirm delivery of {{ disp.dispatch_no }}?">{{ csrf() }}<button class="btn btn-sm btn-outline-success"><i class="bi bi-check2"></i> Mark delivered</button></form>{% endif %}
+  <a class="btn btn-sm btn-success" href="{{ wa.url }}" target="_blank" rel="noopener" title="Opens WhatsApp with the invoice and a 7-day PDF link"><i class="bi bi-whatsapp"></i> Share on WhatsApp</a>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ wa.mail }}"><i class="bi bi-envelope"></i> Email</a>
   {% if inv.balance_due > 0 and has_perm('payments.edit') %}<a class="btn btn-sm btn-accent" href="{{ url_for('payments.index', q=inv.invoice_no) }}"><i class="bi bi-cash-coin"></i> Record payment</a>{% endif %}
 {% endcall %}
+{% if cn %}<div class="alert alert-secondary py-2 reveal"><i class="bi bi-x-octagon"></i> Cancelled by credit note <b>{{ cn.cn_no }}</b> on {{ cn.cn_date|d }}: {{ cn.reason }}{% if cn.goods_returned %} · goods returned to stock{% endif %}. The invoice is kept for the audit trail.</div>{% endif %}
 <div class="panel invoice-doc reveal"><div class="pb">
   <div class="hdr">
     <div><div class="fw-bold" style="font-size:17px">{{ co.company_name }}</div><div class="muted" style="font-size:12.5px">{{ co.address }}, {{ co.city }}, {{ co.state }}<br>GSTIN <span class="mono">{{ co.gstin }}</span> · FSSAI {{ co.fssai_license }} · {{ co.phone }}</div></div>
@@ -33,4 +36,10 @@
   </div>
   <div class="d-flex justify-content-between mt-4" style="font-size:12px"><span class="muted">Demonstration company - data for an academic project.</span><span>For {{ co.company_name }}<br><br>Authorised signatory</span></div>
 </div></div>
+{% if not cn and has_perm('billing.edit') and inv.amount_paid == 0 %}<form method="post" class="panel mt-3 no-print" style="max-width:620px" data-confirm="Cancel {{ inv.invoice_no }} with a credit note? This cannot be undone.">{{ csrf() }}<input type="hidden" name="action" value="credit_note">
+<div class="ph"><h2><i class="bi bi-x-octagon"></i>Cancel with a credit note</h2></div><div class="pb">
+<p class="muted" style="font-size:12.5px">Posted invoices are never deleted. A credit note reverses the full value and GST; if the goods came back, they are received into stock against the credit note.</p>
+<input class="form-control form-control-sm mb-2" name="reason" placeholder="Reason (required)" required minlength="3" maxlength="200" aria-label="Credit note reason">
+<div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="goods_returned" value="1" id="gr"><label class="form-check-label" for="gr">Goods returned to the factory</label></div>
+<button class="btn btn-sm btn-outline-danger">Issue credit note</button></div></form>{% endif %}
 {% endblock %}

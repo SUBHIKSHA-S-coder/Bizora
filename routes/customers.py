@@ -1,3 +1,4 @@
+from datetime import date
 from flask import Blueprint, render_template, request, redirect, url_for, g, abort
 from services import security, transactions as T
 from services.db import read_only, business_write
@@ -11,9 +12,16 @@ bp = Blueprint("customers", __name__, url_prefix="/customers")
 def index():
     q, sm = request.args.get("q", "").strip(), salesman_scope()
     sql = ("SELECT c.*, s.name AS salesman, COALESCE((SELECT SUM(balance_due) FROM invoices i WHERE i.customer_id=c.customer_id),0) AS outstanding, "
-           "COALESCE((SELECT SUM(balance_due) FROM invoices i WHERE i.customer_id=c.customer_id AND i.due_date < date('now','localtime')),0) AS overdue "
+           "COALESCE((SELECT SUM(balance_due) FROM invoices i WHERE i.customer_id=c.customer_id AND i.due_date < date('now','localtime')),0) AS overdue, "
+           # customer-wise sales (NIT 4.1): taxable value invoiced this month and this financial year, credit notes netted off
+           "COALESCE((SELECT SUM(taxable_value) FROM invoices i WHERE i.customer_id=c.customer_id AND substr(i.invoice_date,1,7)=strftime('%Y-%m','now','localtime')),0) "
+           "- COALESCE((SELECT SUM(taxable_value) FROM credit_notes n WHERE n.customer_id=c.customer_id AND substr(n.cn_date,1,7)=strftime('%Y-%m','now','localtime')),0) AS sales_month, "
+           "COALESCE((SELECT SUM(taxable_value) FROM invoices i WHERE i.customer_id=c.customer_id AND i.invoice_date >= ?),0) "
+           "- COALESCE((SELECT SUM(taxable_value) FROM credit_notes n WHERE n.customer_id=c.customer_id AND n.cn_date >= ?),0) AS sales_fy "
            "FROM customers c JOIN salesmen s USING(salesman_id) WHERE (c.customer_name LIKE ? OR c.city LIKE ? OR c.customer_id LIKE ?)")
-    args = [f"%{q}%"] * 3
+    today = date.today()
+    fy_start = date(today.year if today.month >= 4 else today.year - 1, 4, 1).isoformat()
+    args = [fy_start, fy_start] + [f"%{q}%"] * 3
     if sm:
         sql += " AND c.salesman_id=?"; args.append(sm)
     rows = read_only().execute(sql + " ORDER BY c.customer_id", args).fetchall()

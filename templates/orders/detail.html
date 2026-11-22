@@ -4,7 +4,7 @@
 {% block title %}{{ o.order_no }}{% endblock %}
 {% block crumbs %}Sales · Orders · <b>{{ o.order_no }}</b>{% endblock %}
 {% block content %}
-{% call head("Order " ~ o.order_no, o.customer_name ~ " · " ~ o.city ~ " · " ~ o.order_date|d ~ " " ~ o.order_time ~ " · " ~ o.channel ~ " · " ~ o.salesman) %}{{ status(st) }}{% endcall %}
+{% call head("Order " ~ o.order_no, o.customer_name ~ " · " ~ o.city ~ " (" ~ o.state ~ ") · " ~ o.order_date|d ~ " " ~ o.order_time ~ " · " ~ o.channel ~ " · " ~ o.salesman) %}{{ status(st) }}{% if user.role == 'Salesman' %} <span class="st st-blue">{{ sm_status.get(st, st) }}</span>{% endif %}{% endcall %}
 <div class="flow reveal">
   {% set paid = inv and inv.payment_status == 'Paid' %}
   {% for label, done, now in [('Order created', true, false), ('Verified by admin', st in ('Pending Dispatch','Dispatched'), st == 'Pending Verification'),
@@ -12,15 +12,28 @@
        ('Invoiced & dispatched', st == 'Dispatched', st == 'Pending Dispatch' and c.dispatchable), ('Paid', paid, st == 'Dispatched' and not paid)] %}
   <div class="step {% if st == 'Cancelled' and not loop.first %}stop{% elif done %}done{% elif now %}now{% endif %}"><b>{{ label }}</b>{% if st == 'Cancelled' and not loop.first %}Cancelled{% elif done %}Done{% elif now %}Waiting{% else %}-{% endif %}</div>{% endfor %}
 </div>
-{% if st == 'Cancelled' %}<div class="note mb-3">Cancelled: {{ o.remarks }}</div>{% endif %}
+{% if st in ('Cancelled', 'Rejected') %}<div class="note mb-3">{{ st }}: {{ o.remarks }}</div>{% endif %}
+{% set short = c.lines|selectattr('shortfall')|list %}
+{% if short and st in ('Pending Verification','Pending Dispatch') %}<div class="alert alert-warning py-2 reveal" role="alert" id="shortage"><i class="bi bi-exclamation-triangle"></i>
+  <b>Insufficient stock:</b> {% for l in short %}shortage of <b>{{ l.shortfall }} packets</b> of {{ l.product_name }} (ordered {{ l.qty_packets }}, free {{ [l.free, 0]|max }}){{ '; ' if not loop.last }}{% endfor %}.
+  The order can be approved, but it cannot be invoiced or dispatched until production covers it - it is already in the production plan.</div>{% endif %}
 <div class="row g-3">
   <div class="col-xl-8">
     <div class="panel mb-3 reveal d2"><div class="ph"><h2><i class="bi bi-list-check"></i>Items &amp; stock check</h2><span class="muted" style="font-size:12px">free = in stock − reserved by other verified orders</span></div>
     <div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Product</th><th class="num">Cartons</th><th class="num">Packets</th><th class="num">Rate ₹</th><th class="num">Value ₹</th><th class="num">In stock</th><th class="num">Free</th><th>Stock</th></tr></thead><tbody>
     {% for l in c.lines %}<tr><td>{{ l.product_name }}</td><td class="num">{{ l.cartons }}</td><td class="num">{{ l.qty_packets|inr }}</td><td class="num">{{ l.rate }}</td><td class="num">{{ l.line_amount|inr(2) }}</td>
       <td class="num">{{ l.in_stock|inr }}</td><td class="num {% if l.free < l.qty_packets %}text-danger{% endif %}">{{ l.free|inr }}</td>
-      <td>{% if st in ('Dispatched','Cancelled') %}-{% elif l.can_dispatch_now %}{{ status('Available') }}{% else %}{{ status('Short') }} <span class="muted">{{ (l.qty_packets - l.in_stock)|inr }}</span>{% endif %}</td></tr>{% endfor %}
-    </tbody><tfoot><tr><td colspan="4">Value before GST{% if o.customer_type == 'Distributor' %} (2% distributor discount applies on invoice){% endif %}</td><td class="num">{{ c.value|inr(2) }}</td><td colspan="3"></td></tr></tfoot></table></div></div>
+      <td>{% if st in ('Dispatched','Cancelled','Rejected') %}-{% elif l.shortfall == 0 %}{{ status('Available') }}{% else %}{{ status('Short') }} <span class="muted">{{ l.shortfall|inr }}</span>{% endif %}</td></tr>{% endfor %}
+    </tbody><tfoot><tr><td colspan="4">Value before GST</td><td class="num">{{ c.value|inr(2) }}</td><td colspan="3"></td></tr></tfoot></table></div></div>
+    {% if tax and st not in ('Cancelled','Rejected') %}<div class="panel mb-3 reveal d2" id="tax-preview"><div class="ph"><h2><i class="bi bi-percent"></i>GST if invoiced now</h2><span class="muted" style="font-size:12px">place of supply: {{ tax.place_of_supply }}</span></div>
+    <div class="pb"><dl class="kv"><dt>Tax type</dt><dd><b>{{ tax.kind }}</b></dd><dt>Taxable value</dt><dd>₹ {{ tax.taxable|inr(2) }}{% if tax.discount_pct %} (after {{ tax.discount_pct }}% distributor discount){% endif %}</dd>
+    {% if tax.inter %}<dt>IGST</dt><dd>₹ {{ tax.igst|inr(2) }}</dd>{% else %}<dt>CGST</dt><dd>₹ {{ tax.cgst|inr(2) }}</dd><dt>SGST</dt><dd>₹ {{ tax.sgst|inr(2) }}</dd>{% endif %}
+    <dt>Invoice total</dt><dd><b>₹ {{ tax.total|inr }}</b></dd></dl></div></div>{% endif %}
+    {% if st == 'Pending Verification' and has_perm('orders.verify') %}<form method="post" class="panel mb-3 reveal d3">{{ csrf() }}<input type="hidden" name="action" value="edit">
+    <div class="ph"><h2><i class="bi bi-pencil-square"></i>Correct quantity or price before approving</h2></div><div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Product</th><th style="width:140px">Packets</th><th style="width:140px">Price ₹/packet</th></tr></thead><tbody>
+    {% for l in c.lines %}<tr><td>{{ l.product_name }}</td><td><input class="form-control form-control-sm" type="number" min="1" name="qty_{{ l.id }}" value="{{ l.qty_packets }}" aria-label="Packets of {{ l.product_name }}"></td>
+    <td><input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="rate_{{ l.id }}" value="{{ l.rate }}" aria-label="Price of {{ l.product_name }}"></td></tr>{% endfor %}</tbody></table></div>
+    <div class="pb"><button class="btn btn-sm btn-outline-primary">Save correction</button> <span class="muted" style="font-size:12px">Every change is logged with user and time.</span></div></form>{% endif %}
     {% if st == 'Pending Dispatch' and not c.dispatchable %}<div class="note mb-3"><i class="bi bi-gear"></i> Not enough finished stock to dispatch yet. This order is already counted in the <a href="{{ url_for('production.index') if has_perm('production.view') else '#' }}">production plan</a>.</div>{% endif %}
     {% if inv %}<div class="panel mb-3 reveal d3"><div class="ph"><h2><i class="bi bi-receipt"></i>Invoice &amp; payment</h2></div><div class="pb"><dl class="kv">
       <dt>Tax invoice</dt><dd class="mono">{% if has_perm('billing.view') %}<a href="{{ url_for('billing.invoice', invoice_no=inv.invoice_no) }}">{{ inv.invoice_no }}</a>{% else %}{{ inv.invoice_no }}{% endif %} · {{ inv.invoice_date|d }}</dd>
@@ -38,6 +51,9 @@
     <form method="post" class="panel mb-3 reveal d3" {% if not c.credit_ok %}data-confirm="The credit check failed. Verify this order anyway?"{% endif %}><div class="pb">{{ csrf() }}<input type="hidden" name="action" value="verify">
       <p style="font-size:13px" class="mb-2">Verifying reserves finished stock for this order and adds any shortfall to the production plan.</p>
       <button class="btn btn-accent w-100"><i class="bi bi-check2-circle"></i> Verify order</button></div></form>{% endif %}
+    {% if st == 'Pending Verification' and has_perm('orders.verify') %}<form method="post" class="panel mb-3 reveal d3" data-confirm="Reject order {{ o.order_no }}?"><div class="pb">{{ csrf() }}<input type="hidden" name="action" value="reject">
+      <label class="form-label" for="rj">Reject order</label><input class="form-control form-control-sm mb-2" id="rj" name="reason" placeholder="Reason the salesman will see" required minlength="3" maxlength="200">
+      <button class="btn btn-outline-danger btn-sm w-100">Reject</button></div></form>{% endif %}
     {% set can_cancel = (st in ('Pending Verification','Pending Dispatch') and has_perm('orders.verify')) or (st == 'Pending Verification' and has_perm('orders.cancel_own')) %}
     {% if can_cancel %}<form method="post" class="panel mb-3 reveal d4" data-confirm="Cancel order {{ o.order_no }}?"><div class="pb">{{ csrf() }}<input type="hidden" name="action" value="cancel">
       <label class="form-label" for="rs">Cancel order</label><input class="form-control form-control-sm mb-2" id="rs" name="reason" placeholder="Reason (required)" required minlength="3" maxlength="200">

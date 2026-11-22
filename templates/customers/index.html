@@ -7,11 +7,11 @@
   <form class="d-flex gap-2"><input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Name, city or ID" aria-label="Search"><button class="btn btn-sm btn-outline-secondary">Search</button></form>
   {% if has_perm('customers.edit') %}<a class="btn btn-accent btn-sm" href="{{ url_for('customers.new') }}"><i class="bi bi-plus-lg"></i> New customer</a>{% endif %}
 {% endcall %}
-<div class="panel reveal"><div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>ID</th><th>Customer</th><th>Type</th><th>GSTIN</th><th>City</th><th>Salesman</th><th class="num">Credit</th><th class="num">Outstanding ₹</th><th class="num">Overdue ₹</th></tr></thead><tbody>
+<div class="panel reveal"><div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>ID</th><th>Customer</th><th>Type</th><th>GSTIN</th><th>City</th><th>Salesman</th><th class="num">Credit</th><th class="num">Sales this month ₹</th><th class="num">Sales this FY ₹</th><th class="num">Outstanding ₹</th><th class="num">Overdue ₹</th></tr></thead><tbody>
 {% for c in rows %}<tr><td class="mono">{{ c.customer_id }}</td><td><a href="{{ url_for('customers.detail', cid=c.customer_id) }}">{{ c.customer_name }}</a></td><td>{{ c.customer_type }}</td>
 <td class="mono">{{ c.gstin or 'Unregistered' }}</td><td>{{ c.city }}{% if c.state != 'Tamil Nadu' %} <span class="st st-blue">{{ c.state }}</span>{% endif %}</td><td>{{ c.salesman }}</td>
 <td class="num">{% if c.credit_limit %}₹ {{ c.credit_limit|inr }} / {{ c.credit_days }}d{% else %}<span class="muted">Cash</span>{% endif %}</td>
-<td class="num">{{ c.outstanding|inr }}</td><td class="num {% if c.overdue %}text-danger fw-semibold{% endif %}">{{ c.overdue|inr }}</td></tr>
-{% else %}<tr><td colspan="9" class="text-center muted py-4">No customers found.</td></tr>{% endfor %}
+<td class="num">{{ c.sales_month|inr }}</td><td class="num">{{ c.sales_fy|inr }}</td><td class="num">{{ c.outstanding|inr }}</td><td class="num {% if c.overdue %}text-danger fw-semibold{% endif %}">{{ c.overdue|inr }}</td></tr>
+{% else %}<tr><td colspan="11" class="text-center muted py-4">No customers found.</td></tr>{% endfor %}
 </tbody></table></div></div>
 {% endblock %}

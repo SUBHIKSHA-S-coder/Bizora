@@ -1,0 +1,9 @@
+{
+  "name": "BIZORA - Smart Manufacturing Management",
+  "short_name": "BIZORA",
+  "start_url": "/orders/new",
+  "display": "standalone",
+  "background_color": "#14233a",
+  "theme_color": "#e8862a",
+  "icons": [{ "src": "/static/img/bizora-logo.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
