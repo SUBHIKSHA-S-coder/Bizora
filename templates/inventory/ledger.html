@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "macros.html" import head with context %}
+{% block title %}Ledger {{ item.id }}{% endblock %}
+{% block crumbs %}Operations · Inventory · <b>{{ item.name }}</b>{% endblock %}
+{% block content %}
+{% call head("Stock ledger: " ~ item.name, item.id ~ " · " ~ item.uom ~ " · newest first (latest 500)") %}
+  <form class="d-flex gap-2"><select class="form-select form-select-sm" name="type" aria-label="Movement type"><option value="">All movements</option>{% for t in types %}<option {% if t == ttype %}selected{% endif %}>{{ t }}</option>{% endfor %}</select><button class="btn btn-sm btn-outline-secondary">Filter</button></form>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('inventory.index') }}">Back</a>
+{% endcall %}
+<div class="panel reveal"><div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Date</th><th>Movement</th><th>Reference</th><th class="num">In</th><th class="num">Out</th>{% if kind == 'rm' %}<th class="num">Rate ₹</th>{% endif %}<th class="num">Balance</th></tr></thead><tbody>
+{% for r in rows %}{% set ref = r.reference_no or '' %}<tr><td class="nw">{{ r.txn_date|d }}</td><td>{{ r.txn_type }}</td>
+<td class="mono">{% if ref.startswith('PB-') and has_perm('production.view') %}<a href="{{ url_for('production.detail', batch_no=ref) }}">{{ ref }}</a>{% elif ref.startswith('PO-') %}<a href="{{ url_for('purchases.detail', po_no=ref) }}">{{ ref }}</a>{% elif ref.startswith('INV') and has_perm('billing.view') %}<a href="{{ url_for('billing.invoice', invoice_no=ref) }}">{{ ref }}</a>{% else %}{{ ref }}{% endif %}</td>
+<td class="num">{{ r.qty_in|inr(3) if r.qty_in else '' }}</td><td class="num">{{ r.qty_out|inr(3) if r.qty_out else '' }}</td>{% if kind == 'rm' %}<td class="num">{{ '%.2f'|format(r.rate) }}</td>{% endif %}<td class="num fw-semibold">{{ r.balance_qty|inr(3) if kind == 'rm' else r.balance_qty|inr }}</td></tr>{% endfor %}
+</tbody><tfoot><tr><td colspan="3">Totals for this filter</td><td class="num">{{ totals[0]|inr(2) }}</td><td class="num">{{ totals[1]|inr(2) }}</td><td colspan="{{ 2 if kind == 'rm' else 1 }}"></td></tr></tfoot></table></div></div>
+{% endblock %}

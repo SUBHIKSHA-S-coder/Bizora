@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, status, csrf, trail_panel with context %}
+{% block title %}{{ b.batch_no }}{% endblock %}
+{% block crumbs %}Operations · Production · <b>{{ b.batch_no }}</b>{% endblock %}
+{% block content %}
+{% set s = b.status %}
+{% call head("Batch " ~ b.batch_no, b.product_name ~ " · BOM output " ~ b.expected_output_packets ~ " packets · " ~ b.shift ~ " shift · supervisor " ~ (b.supervisor or '-')) %}{{ status(s) }}{% endcall %}
+<div class="flow reveal">
+  <div class="step done"><b>Planned</b>{{ b.planned_at or b.production_date|d }}</div>
+  <div class="step {% if s in ('Materials Issued','Completed') %}done{% elif s == 'Planned' %}now{% elif s == 'Cancelled' %}stop{% endif %}"><b>Materials issued</b>{{ b.issued_at or 'Store keeper' }}</div>
+  <div class="step {% if s == 'Completed' %}done{% elif s == 'Materials Issued' %}now{% elif s == 'Cancelled' %}stop{% endif %}"><b>Output recorded</b>{{ b.completed_at or 'Production manager' }}</div>
+  <div class="step {% if s == 'Completed' %}done{% elif s == 'Cancelled' %}stop{% endif %}"><b>Finished stock updated</b>{{ 'Automatic' if s != 'Cancelled' else 'Cancelled' }}</div>
+</div>
+<div class="row g-3"><div class="col-xl-8">
+{% if s == 'Planned' %}
+<div class="panel mb-3 reveal d2"><div class="ph"><h2><i class="bi bi-box-arrow-right"></i>Issue raw materials (BOM for one batch)</h2></div>
+{% set can_issue = has_perm('production.issue') %}
+{% if can_issue %}<form method="post" data-confirm="Issue these materials? Raw material stock will be reduced.">{{ csrf() }}<input type="hidden" name="action" value="issue">{% endif %}
+<div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Material</th><th class="num">BOM standard</th><th>UOM</th><th class="num">In stock</th><th style="width:150px">Actual issued</th><th class="num">Variance</th><th>Stock</th></tr></thead><tbody>
+{% for r in req %}<tr data-std="{{ r.per_batch }}"><td>{{ r.rm_name }}</td><td class="num">{{ r.per_batch }}</td><td>{{ r.uom }}</td><td class="num">{{ r.in_stock|inr(2) }}</td>
+<td><input class="form-control form-control-sm" type="number" step="{{ '1' if r.uom == 'pcs' else '0.001' }}" min="0" name="qty_{{ r.rm_id }}" value="{{ r.per_batch|int if r.uom == 'pcs' else r.per_batch }}" {% if not can_issue %}disabled{% endif %} aria-label="Issued {{ r.rm_name }}"></td>
+<td class="num var"></td><td>{% if r.shortfall %}{{ status('Short') }}{% else %}{{ status('Available') }}{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="pb d-flex gap-3 align-items-center flex-wrap">{% if can_issue %}<button class="btn btn-accent"><i class="bi bi-box-arrow-right"></i> Issue materials</button>
+<span class="muted" style="font-size:12.5px">Enter what was actually weighed out. Quantities above the BOM are highlighted and reported in the audit.</span>{% else %}<span class="muted">Waiting for the store keeper to issue materials.</span>{% endif %}</div>
+{% if can_issue %}</form>{% endif %}</div>
+{% if has_perm('production.edit') %}<form method="post" class="mb-3" data-confirm="Cancel planned batch {{ b.batch_no }}?">{{ csrf() }}<input type="hidden" name="action" value="cancel"><button class="btn btn-sm btn-outline-danger">Cancel this planned batch</button></form>{% endif %}
+{% endif %}
+{% if s == 'Materials Issued' %}
+<div class="panel mb-3 reveal d2"><div class="ph"><h2><i class="bi bi-check2-square"></i>Record actual output</h2></div><div class="pb">
+{% if has_perm('production.edit') %}<form method="post" class="row g-3">{{ csrf() }}<input type="hidden" name="action" value="complete">
+<div class="col-md-4"><label class="form-label" for="actual_output">Good packets produced</label><input class="form-control" id="actual_output" type="number" name="actual_output" min="1" max="{{ b.expected_output_packets }}" value="{{ b.expected_output_packets }}" data-expected="{{ b.expected_output_packets }}" required>
+<div class="muted mt-1" style="font-size:12px" id="waste-preview"></div></div>
+<div class="col-md-8"><label class="form-label" for="wr">Wastage reason (needed if below {{ b.expected_output_packets }})</label><input class="form-control" id="wr" name="wastage_reason" list="reasons" maxlength="80"><datalist id="reasons">{% for r in reasons %}<option>{{ r }}</option>{% endfor %}</datalist></div>
+<div class="col-12"><button class="btn btn-accent"><i class="bi bi-check2-circle"></i> Complete batch</button></div></form>
+{% else %}<span class="muted">Waiting for the production manager to record output.</span>{% endif %}</div></div>
+{% endif %}
+{% if s == 'Completed' %}
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-3"><div class="kpi reveal d1"><div class="ic"><i class="bi bi-box"></i></div><div class="lbl">Good packets</div><div class="val">{{ b.actual_output_packets }}</div><div class="sub">of {{ b.expected_output_packets }} planned</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi {{ 'bad' if b.yield_pct < 90 else 'good' }} reveal d2"><div class="ic"><i class="bi bi-speedometer"></i></div><div class="lbl">Yield</div><div class="val">{{ b.yield_pct }}%</div><div class="sub">{{ b.wastage_reason }}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi warn reveal d3"><div class="ic"><i class="bi bi-trash3"></i></div><div class="lbl">Wastage</div><div class="val">{{ b.wastage_packets }}</div><div class="sub">{{ b.wastage_kg }} kg of product</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi reveal d4"><div class="ic"><i class="bi bi-currency-rupee"></i></div><div class="lbl">Material cost</div><div class="val">₹ {{ b.material_cost|inr }}</div><div class="sub">₹ {{ b.material_cost_per_packet }} per packet</div></div></div>
+</div>{% endif %}
+{% if cons %}<div class="panel reveal d3"><div class="ph"><h2><i class="bi bi-clipboard-data"></i>Material consumption: BOM standard vs actual</h2></div><div class="pb flush table-responsive"><table class="tbl">
+<thead><tr><th>Material</th><th class="num">Standard</th><th class="num">Issued</th><th>UOM</th><th class="num">Variance</th><th class="num">Variance %</th><th class="num">Rate ₹</th><th class="num">Cost ₹</th></tr></thead><tbody>
+{% for c in cons %}<tr class="{{ 'over' if c.variance_qty > 0 }}"><td>{{ c.rm_name }}</td><td class="num">{{ c.standard_qty }}</td><td class="num">{{ c.actual_qty_issued }}</td><td>{{ c.uom }}</td>
+<td class="num {% if c.variance_qty > 0 %}text-danger{% endif %}">{{ '%+g'|format(c.variance_qty) }}</td><td class="num">{{ c.variance_pct }}</td><td class="num">{{ c.rate }}</td><td class="num">{{ c.actual_cost|inr(2) }}</td></tr>{% endfor %}
+</tbody><tfoot><tr><td colspan="7">Total material cost</td><td class="num">{{ cons|sum(attribute='actual_cost')|inr(2) }}</td></tr></tfoot></table></div></div>{% endif %}
+</div><div class="col-xl-4">{{ trail_panel(trail) }}</div></div>
+{% endblock %}

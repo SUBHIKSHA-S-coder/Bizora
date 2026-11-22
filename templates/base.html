@@ -21,11 +21,11 @@
       </div>
       <nav>
         {% set ns = namespace(sec='') %}
-        {% for section, endpoint, icon, label, key in nav %}
+        {% for section, endpoint, icon, label, key, badge in nav %}
           {% if section != ns.sec %}<div class="nav-sec">{{ section }}</div>{% set ns.sec = section %}{% endif %}
           {% set href = url_for(endpoint, module=key) if key else url_for(endpoint) %}
-          <a class="nav-link-x {% if request.path == href %}active{% endif %}" href="{{ href }}"><i class="bi bi-{{ icon }}"></i><span>{{ label }}</span>
-            {% if key %}<span class="soon">Phase 4</span>{% endif %}</a>
+          <a class="nav-link-x {% if request.path == href or (not key and href != '/dashboard' and request.path.startswith(href ~ '/')) %}active{% endif %}" href="{{ href }}"><i class="bi bi-{{ icon }}"></i><span>{{ label }}</span>
+            {% if badge %}<span class="soon">{{ badge }}</span>{% endif %}</a>
         {% endfor %}
       </nav>
       <div class="side-foot">Signed in as <b style="color:#cfd8e3">{{ user.role }}</b><br>Session ends after {{ config.IDLE_TIMEOUT_MINUTES }} min idle</div>
@@ -60,6 +60,7 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/forms.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

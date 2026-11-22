@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, status, csrf with context %}
+{% block title %}{{ inv.invoice_no }}{% endblock %}
+{% block crumbs %}Sales · Billing · <b>{{ inv.invoice_no }}</b>{% endblock %}
+{% block content %}
+{% call head("Tax invoice " ~ inv.invoice_no, inv.customer_name ~ " · " ~ inv.invoice_date|d) %}
+  <button type="button" class="btn btn-sm btn-outline-secondary js-print"><i class="bi bi-printer"></i> Print / save as PDF</button>
+  {% if disp and disp.delivery_status != 'Delivered' and has_perm('billing.edit') %}<form method="post" data-confirm="Confirm delivery of {{ disp.dispatch_no }}?">{{ csrf() }}<button class="btn btn-sm btn-outline-success"><i class="bi bi-check2"></i> Mark delivered</button></form>{% endif %}
+  {% if inv.balance_due > 0 and has_perm('payments.edit') %}<a class="btn btn-sm btn-accent" href="{{ url_for('payments.index', q=inv.invoice_no) }}"><i class="bi bi-cash-coin"></i> Record payment</a>{% endif %}
+{% endcall %}
+<div class="panel invoice-doc reveal"><div class="pb">
+  <div class="hdr">
+    <div><div class="fw-bold" style="font-size:17px">{{ co.company_name }}</div><div class="muted" style="font-size:12.5px">{{ co.address }}, {{ co.city }}, {{ co.state }}<br>GSTIN <span class="mono">{{ co.gstin }}</span> · FSSAI {{ co.fssai_license }} · {{ co.phone }}</div></div>
+    <div class="text-end" style="font-size:13px"><div class="fw-bold" style="font-size:15px">TAX INVOICE</div><span class="mono">{{ inv.invoice_no }}</span><br>Date {{ inv.invoice_date|d }} · Due {{ inv.due_date|d }}<br>Order {{ inv.order_no }}</div>
+  </div>
+  <div class="row mb-3" style="font-size:13px">
+    <div class="col-md-6"><div class="muted">Bill to</div><b>{{ inv.customer_name }}</b><br>{{ inv.city }} · GSTIN <span class="mono">{{ inv.cgstin or 'Unregistered' }}</span>{% if inv.phone %} · {{ inv.phone }}{% endif %}</div>
+    <div class="col-md-6 text-md-end"><div class="muted">Place of supply</div>{{ inv.place_of_supply }} ({{ inv.state_code }}) · {{ inv.supply_type }}</div>
+  </div>
+  <div class="table-responsive"><table class="tbl"><thead><tr><th>#</th><th>Product</th><th>HSN</th><th class="num">Qty (pkts)</th><th class="num">Rate</th><th class="num">Disc %</th><th class="num">Taxable</th><th class="num">GST %</th><th class="num">CGST</th><th class="num">SGST</th><th class="num">IGST</th><th class="num">Total</th></tr></thead><tbody>
+  {% for it in items %}<tr><td>{{ loop.index }}</td><td>{{ it.product_name }}</td><td class="mono">{{ it.hsn_code }}</td><td class="num">{{ it.qty_packets|inr }}</td><td class="num">{{ '%.2f'|format(it.rate) }}</td><td class="num">{{ it.discount_pct|round(1) }}</td>
+  <td class="num">{{ it.taxable_value|inr(2) }}</td><td class="num">{{ it.gst_rate|int }}</td><td class="num">{{ it.cgst|inr(2) }}</td><td class="num">{{ it.sgst|inr(2) }}</td><td class="num">{{ it.igst|inr(2) }}</td><td class="num">{{ it.line_total|inr(2) }}</td></tr>{% endfor %}
+  </tbody><tfoot>
+  <tr><td colspan="6">Total</td><td class="num">{{ inv.taxable_value|inr(2) }}</td><td></td><td class="num">{{ inv.cgst|inr(2) }}</td><td class="num">{{ inv.sgst|inr(2) }}</td><td class="num">{{ inv.igst|inr(2) }}</td><td class="num">{{ (inv.invoice_total - inv.round_off)|inr(2) }}</td></tr>
+  <tr><td colspan="11">Round off</td><td class="num">{{ '%+.2f'|format(inv.round_off) }}</td></tr>
+  <tr><td colspan="11">Invoice total ₹ <span class="muted fw-normal">({{ words }})</span></td><td class="num">{{ inv.invoice_total|inr(2) }}</td></tr></tfoot></table></div>
+  <div class="row mt-3" style="font-size:13px">
+    <div class="col-md-6">{% if disp %}<b>Dispatch</b> {{ disp.dispatch_no }} · {{ disp.vehicle_no }}{% if disp.driver_name %} ({{ disp.driver_name }}){% endif %} · {{ disp.no_of_cartons }} cartons · {{ status(disp.delivery_status) }}
+      {% if disp.eway_bill_no %}<br>E-way bill: <span class="{{ 'text-danger' if disp.eway_bill_no.startswith('REQUIRED') }}">{{ disp.eway_bill_no }}</span>{% endif %}{% endif %}</div>
+    <div class="col-md-6 text-md-end"><b>Payment</b> {{ status(inv.payment_status) }} · paid ₹ {{ inv.amount_paid|inr }} · balance ₹ {{ inv.balance_due|inr }}
+      {% for p in pays %}<div class="muted">{{ p.receipt_no }} · {{ p.receipt_date|d }} · ₹ {{ p.amount|inr }} · {{ p.mode }}</div>{% endfor %}</div>
+  </div>
+  <div class="d-flex justify-content-between mt-4" style="font-size:12px"><span class="muted">Demonstration company - data for an academic project.</span><span>For {{ co.company_name }}<br><br>Authorised signatory</span></div>
+</div></div>
+{% endblock %}

@@ -20,22 +20,33 @@ DASH_INVENTORY = "dashboard.inventory"    # stock value and stock alerts
 DASH_RECEIVABLES = "dashboard.receivables"
 DASH_ACTIVITY = "dashboard.activity"      # company-wide activity feed
 
-# module screens (Phase 4 builds the actions; Phase 2-3 enforces access already)
+# module screens: key -> (title, icon, section, description, phase)
 MODULES = {
-    # key: (title, icon, section, description)
-    "orders": ("Sales Orders", "cart3", "Sales", "Create orders in cartons, verify against stock and credit, cancel, track status."),
-    "customers": ("Customers", "people", "Sales", "Customer master: GSTIN, territory, credit days and credit limit."),
-    "billing": ("GST Billing & Dispatch", "receipt", "Sales", "Tax invoices with CGST/SGST or IGST, dispatch and e-way bill details."),
-    "production": ("Production", "gear-wide-connected", "Operations", "Plan batches, issue BOM materials, record actual output and wastage."),
-    "bom": ("Products & BOM", "diagram-3", "Operations", "Product master and bill of materials with material requirement planning."),
-    "inventory": ("Inventory", "boxes", "Operations", "Raw material and finished goods stock, ledgers and physical counts."),
-    "purchases": ("Purchases", "truck", "Operations", "Purchase orders, goods received notes and supplier management."),
-    "payments": ("Payments", "cash-coin", "Finance", "Customer receipts, part payments, ageing and supplier payments."),
-    "costing": ("Costing", "calculator", "Finance", "Material cost, overhead allocation, cost per packet and margins."),
-    "market": ("Market Prices", "graph-up-arrow", "Finance", "Real Agmarknet reference prices linked to BOM costing."),
-    "audit": ("Audit", "shield-check", "Control", "BOM variance, wastage, stock count differences and GST reconciliation."),
-    "reports": ("Reports", "file-earmark-bar-graph", "Control", "Sales, production, stock, GST and receivables reports with export."),
+    "orders": ("Sales Orders", "cart3", "Sales", "Create orders in cartons, verify against stock and credit, cancel, track status.", 4),
+    "customers": ("Customers", "people", "Sales", "Customer master: GSTIN, territory, credit days and credit limit.", 4),
+    "billing": ("GST Billing & Dispatch", "receipt", "Sales", "Tax invoices with CGST/SGST or IGST, dispatch and delivery.", 4),
+    "production": ("Production", "gear-wide-connected", "Operations", "Plan batches, issue BOM materials, record actual output and wastage.", 4),
+    "bom": ("Products & BOM", "diagram-3", "Operations", "Product master and bill of materials with material requirement planning.", 4),
+    "inventory": ("Inventory", "boxes", "Operations", "Raw material and finished goods stock with full stock ledgers.", 4),
+    "purchases": ("Purchases", "truck", "Operations", "Purchase orders, goods received notes and supplier bills.", 4),
+    "suppliers": ("Suppliers", "building", "Operations", "Supplier master: GSTIN (input tax credit), credit days.", 4),
+    "payments": ("Payments", "cash-coin", "Finance", "Customer receipts, part payments and supplier payments.", 4),
+    "costing": ("Costing", "calculator", "Finance", "Material cost, overhead allocation, cost per packet and margins.", 5),
+    "market": ("Market Prices", "graph-up-arrow", "Finance", "Real Agmarknet reference prices linked to BOM costing.", 5),
+    "audit": ("Audit", "shield-check", "Control", "BOM variance, wastage, stock count differences and GST reconciliation.", 6),
+    "reports": ("Reports", "file-earmark-bar-graph", "Control", "Sales, production, stock, GST and receivables reports with export.", 6),
 }
+# Built screens and their main page; modules not listed here still show the "coming in Phase N" page.
+MODULE_ENDPOINTS = {"orders": "orders.index", "customers": "customers.index", "billing": "billing.index", "production": "production.index",
+                    "bom": "products.index", "inventory": "inventory.index", "purchases": "purchases.index",
+                    "suppliers": "suppliers.index", "payments": "payments.index"}
+
+# action permissions used by Phase 4 (in addition to <module>.view / <module>.edit)
+ORDER_VERIFY = "orders.verify"            # verify or cancel any open order
+ORDER_CANCEL_OWN = "orders.cancel_own"    # salesman: cancel own order before verification
+PRODUCTION_ISSUE = "production.issue"     # store keeper issues BOM materials
+PURCHASE_RECEIVE = "purchases.receive"    # goods received note (GRN)
+SUPPLIER_PAY = "payments.supplier"        # pay suppliers
 ADMIN_USERS = "admin.users"
 ADMIN_SECURITY_LOG = "admin.security_log"
 
@@ -51,18 +62,20 @@ def _edit(*mods):
 
 
 ROLE_PERMISSIONS = {
-    ADMIN: _ALL_DASH | _view(*MODULES) | _edit(*MODULES) | {ADMIN_USERS, ADMIN_SECURITY_LOG, "orders.verify"},
+    ADMIN: _ALL_DASH | _view(*MODULES) | _edit(*MODULES)
+           | {ADMIN_USERS, ADMIN_SECURITY_LOG, ORDER_VERIFY, PRODUCTION_ISSUE, PURCHASE_RECEIVE, SUPPLIER_PAY},
     SALESMAN: {DASH_SALES, DASH_RECEIVABLES}                                   # own territory only (see SCOPED_ROLES)
-              | _view("orders", "customers", "bom") | _edit("orders"),
+              | _view("orders", "customers", "bom") | _edit("orders") | {ORDER_CANCEL_OWN},
     PRODUCTION: {DASH_PRODUCTION, DASH_INVENTORY, DASH_ACTIVITY}
-                | _view("production", "bom", "inventory", "purchases", "costing", "market", "reports", "orders")
+                | _view("production", "bom", "inventory", "purchases", "suppliers", "costing", "market", "reports", "orders")
                 | _edit("production"),
     STORE: {DASH_PRODUCTION, DASH_INVENTORY, DASH_ACTIVITY}
-           | _view("inventory", "purchases", "production", "bom", "market")
-           | _edit("inventory", "purchases") | {"production.issue"},
+           | _view("inventory", "purchases", "suppliers", "production", "bom", "market")
+           | _edit("inventory", "purchases") | {PRODUCTION_ISSUE, PURCHASE_RECEIVE},
     ACCOUNTANT: {DASH_SALES, DASH_INVENTORY, DASH_RECEIVABLES, DASH_ACTIVITY}
-                | _view("orders", "customers", "billing", "payments", "costing", "market", "audit", "reports", "purchases", "inventory", "bom")
-                | _edit("billing", "payments", "costing", "market") | {"audit.approve_adjustment"},
+                | _view("orders", "customers", "billing", "payments", "costing", "market", "audit", "reports", "purchases", "suppliers",
+                        "inventory", "bom")
+                | _edit("billing", "payments", "costing", "market") | {SUPPLIER_PAY, "audit.approve_adjustment"},
     AUDITOR: _ALL_DASH                                                          # sees everything, changes nothing
              | _view(*MODULES) | {ADMIN_SECURITY_LOG},
 }
@@ -76,15 +89,21 @@ def has(role, permission):
 
 
 def nav_for(role):
-    """Sidebar entries this role may open (built from the same matrix the backend enforces)."""
-    items = [("Overview", "dashboard.index", "speedometer2", "Dashboard", None)]
-    for key, (title, icon, section, _) in MODULES.items():
+    """Sidebar entries this role may open (built from the same matrix the backend enforces).
+    Returns (section, endpoint, icon, label, module_key_or_None, phase_badge_or_None)."""
+    items = [("Overview", "dashboard.index", "speedometer2", "Dashboard", None, None)]
+    for key, (title, icon, section, _, phase) in MODULES.items():
         if has(role, f"{key}.view"):
-            items.append((section, "modules.module", icon, title, key))
+            if key in MODULE_ENDPOINTS:
+                items.append((section, MODULE_ENDPOINTS[key], icon, title, None, None))
+            else:
+                items.append((section, "modules.module", icon, title, key, f"Phase {phase}"))
     if has(role, ADMIN_USERS):
-        items.append(("Administration", "admin.users", "person-gear", "Users & Access", None))
+        items.append(("Administration", "admin.users", "person-gear", "Users & Access", None, None))
     if has(role, ADMIN_SECURITY_LOG):
-        items.append(("Administration", "admin.security_log", "journal-lock", "Security Log", None))
+        items.append(("Administration", "admin.security_log", "journal-lock", "Security Log", None, None))
+    if has(role, ADMIN_SECURITY_LOG):
+        items.append(("Administration", "admin.audit_trail", "clock-history", "Transaction Trail", None, None))
     order = ["Overview", "Sales", "Operations", "Finance", "Control", "Administration"]
     return sorted(items, key=lambda i: order.index(i[0]))
 
@@ -94,7 +113,10 @@ def capabilities(role, module):
     caps = []
     if has(role, f"{module}.view"): caps.append("View")
     if has(role, f"{module}.edit"): caps.append("Create & edit")
-    if module == "orders" and has(role, "orders.verify"): caps.append("Verify / cancel")
-    if module == "production" and has(role, "production.issue"): caps.append("Issue materials")
+    if module == "orders" and has(role, ORDER_VERIFY): caps.append("Verify / cancel")
+    if module == "production" and has(role, PRODUCTION_ISSUE): caps.append("Issue materials")
+    if module == "purchases" and has(role, PURCHASE_RECEIVE): caps.append("Receive goods (GRN)")
+    if module == "payments" and has(role, SUPPLIER_PAY): caps.append("Pay suppliers")
+    if module == "orders" and has(role, ORDER_CANCEL_OWN): caps.append("Cancel own unverified orders")
     if module == "audit" and has(role, "audit.approve_adjustment"): caps.append("Approve stock adjustments")
     return caps

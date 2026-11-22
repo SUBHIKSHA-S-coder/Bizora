@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, csrf with context %}
+{% block title %}Supplier{% endblock %}
+{% block crumbs %}Operations · Suppliers · <b>{{ sid or 'New' }}</b>{% endblock %}
+{% block content %}
+{% call head(("Edit supplier " ~ sid) if sid else "New supplier") %}{% endcall %}
+<form method="post" class="panel reveal" style="max-width:780px"><div class="pb">{{ csrf() }}<div class="row g-3">
+  <div class="col-md-8"><label class="form-label" for="n">Supplier name</label><input class="form-control" id="n" name="supplier_name" value="{{ s.supplier_name if s else '' }}" required maxlength="80"></div>
+  <div class="col-md-4"><label class="form-label" for="cd">Credit days</label><input class="form-control" id="cd" type="number" min="0" max="120" name="credit_days" value="{{ (s.credit_days or 0) if s else 0 }}"></div>
+  <div class="col-md-6"><label class="form-label" for="g">GSTIN <span class="muted fw-normal">(blank = unregistered)</span></label><input class="form-control mono" id="g" name="gstin" maxlength="15" value="{{ s.gstin if s and s.gstin else '' }}"></div>
+  <div class="col-md-3"><label class="form-label" for="c">City</label><input class="form-control" id="c" name="city" value="{{ s.city if s else '' }}" maxlength="40"></div>
+  <div class="col-md-3"><label class="form-label" for="st">State</label><select class="form-select" id="st" name="state">{% for st in states %}<option {% if s and s.state == st %}selected{% endif %}>{{ st }}</option>{% endfor %}</select></div>
+  <div class="col-12"><label class="form-label" for="sp">Supplies</label><input class="form-control" id="sp" name="supplies" value="{{ s.supplies if s else '' }}" maxlength="120"></div>
+</div><div class="d-flex gap-2 mt-4"><button class="btn btn-accent">Save supplier</button><a class="btn btn-outline-secondary" href="{{ url_for('suppliers.index') }}">Cancel</a></div></div></form>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, status, csrf with context %}
+{% block title %}Payments{% endblock %}
+{% block crumbs %}Finance · <b>Payments</b>{% endblock %}
+{% block content %}
+{% call head("Payments", "Customer receipts against invoices (part payments allowed) and supplier payments") %}{% endcall %}
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-3"><div class="kpi reveal d1"><div class="ic"><i class="bi bi-hourglass-split"></i></div><div class="lbl">Customer outstanding</div><div class="val">₹ {{ tot[0]|inr }}</div><div class="sub">{{ tot[2] }} unpaid invoices</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi bad reveal d2"><div class="ic"><i class="bi bi-exclamation-triangle"></i></div><div class="lbl">Overdue today</div><div class="val">₹ {{ tot[1]|inr }}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi warn reveal d3"><div class="ic"><i class="bi bi-building"></i></div><div class="lbl">Supplier payables</div><div class="val">₹ {{ payable|sum(attribute='total_amount')|inr }}</div><div class="sub">{{ payable|length }} received POs unpaid</div></div></div>
+</div>
+<div class="panel mb-3 reveal d2"><div class="ph toolbar"><h2><i class="bi bi-receipt"></i>Unpaid invoices</h2>
+  <form class="d-flex gap-2"><input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Customer or invoice no." aria-label="Search"><button class="btn btn-sm btn-outline-secondary">Search</button></form></div>
+<div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Invoice</th><th>Customer</th><th>Due</th><th class="num">Overdue</th><th class="num">Total ₹</th><th class="num">Balance ₹</th><th>Status</th>{% if has_perm('payments.edit') %}<th>Record receipt</th>{% endif %}</tr></thead><tbody>
+{% for i in unpaid %}<tr><td class="mono"><a href="{{ url_for('billing.invoice', invoice_no=i.invoice_no) }}">{{ i.invoice_no }}</a></td><td>{{ i.customer_name }} <span class="muted">· {{ i.city }}</span></td><td class="nw">{{ i.due_date|d }}</td>
+<td class="num {% if i.days_overdue > 30 %}text-danger fw-semibold{% endif %}">{{ (i.days_overdue ~ ' d') if i.days_overdue > 0 else '-' }}</td><td class="num">{{ i.invoice_total|inr }}</td><td class="num fw-semibold">{{ i.balance_due|inr }}</td><td>{{ status(i.payment_status) }}</td>
+{% if has_perm('payments.edit') %}<td class="tight"><form method="post" class="d-flex gap-1">{{ csrf() }}<input type="hidden" name="invoice_no" value="{{ i.invoice_no }}"><input type="hidden" name="q" value="{{ q }}">
+<input class="form-control form-control-sm" type="number" name="amount" value="{{ i.balance_due|int }}" min="1" max="{{ i.balance_due|int }}" style="width:110px" aria-label="Amount">
+<select class="form-select form-select-sm" name="mode" style="width:96px" aria-label="Mode">{% for m in modes %}<option>{{ m }}</option>{% endfor %}</select>
+<input class="form-control form-control-sm" name="reference" placeholder="UTR / cheque" maxlength="40" style="width:130px" aria-label="Reference"><button class="btn btn-sm btn-accent">Save</button></form></td>{% endif %}</tr>
+{% else %}<tr><td colspan="8" class="text-center muted py-4">No unpaid invoices{{ ' matching "' ~ q ~ '"' if q }}.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="row g-3">
+  <div class="col-xl-6"><div class="panel h-100 reveal d3"><div class="ph"><h2><i class="bi bi-cash-coin"></i>Latest customer receipts</h2></div><div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Receipt</th><th>Date</th><th>Customer</th><th>Invoice</th><th class="num">₹</th><th>Mode</th></tr></thead><tbody>
+  {% for r in receipts %}<tr><td class="mono">{{ r.receipt_no }}</td><td class="nw">{{ r.receipt_date|d }}</td><td>{{ r.customer_name }}</td><td class="mono">{{ r.invoice_no }}</td><td class="num">{{ r.amount|inr }}</td><td>{{ r.mode }}</td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-xl-6"><div class="panel h-100 reveal d4"><div class="ph"><h2><i class="bi bi-building"></i>Supplier payables</h2></div><div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>PO</th><th>Supplier</th><th>Due</th><th class="num">₹</th><th></th></tr></thead><tbody>
+  {% for p in payable %}<tr><td class="mono">{{ p.po_no }}</td><td>{{ p.supplier_name }}</td><td class="nw">{{ p.due_date|d }}</td><td class="num">{{ p.total_amount|inr }}</td><td class="tight"><a href="{{ url_for('purchases.detail', po_no=p.po_no) }}">{{ 'Pay' if has_perm('payments.supplier') else 'View' }}</a></td></tr>
+  {% else %}<tr><td colspan="5" class="text-center muted py-3">Nothing payable.</td></tr>{% endfor %}</tbody></table>
+  <div class="ph" style="border-top:1px solid var(--line)"><h2 style="font-size:13px">Latest supplier payments</h2></div><table class="tbl"><tbody>
+  {% for p in paid %}<tr><td class="mono">{{ p.payment_no }}</td><td class="nw">{{ p.payment_date|d }}</td><td>{{ p.supplier_name }}</td><td class="mono">{{ p.po_no }}</td><td class="num">{{ p.amount|inr }}</td><td>{{ p.mode }}</td></tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+{% endblock %}

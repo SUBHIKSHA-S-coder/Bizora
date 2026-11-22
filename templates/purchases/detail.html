@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, status, csrf, trail_panel with context %}
+{% block title %}{{ po.po_no }}{% endblock %}
+{% block crumbs %}Operations · Purchases · <b>{{ po.po_no }}</b>{% endblock %}
+{% block content %}
+{% call head("Purchase order " ~ po.po_no, po.supplier_name ~ ", " ~ po.city ~ " · GSTIN " ~ (po.gstin or "unregistered") ~ " · ordered " ~ po.po_date|d) %}{{ status(po.status) }} {{ status(po.payment_status) }}{% endcall %}
+<div class="flow reveal">
+  <div class="step done"><b>Ordered</b>{{ po.po_date|d }}</div>
+  <div class="step {% if po.status == 'Received' %}done{% else %}now{% endif %}"><b>Goods received</b>{{ po.grn_date|d if po.grn_date else 'expected ' ~ po.expected_date|d }}</div>
+  <div class="step {% if po.payment_status == 'Paid' %}done{% elif po.status == 'Received' %}now{% endif %}"><b>Supplier paid</b>{{ pay.payment_date|d if pay else 'due ' ~ po.due_date|d }}</div>
+</div>
+<div class="row g-3">
+<div class="col-xl-8"><div class="panel reveal d2"><div class="ph"><h2><i class="bi bi-box-seam"></i>Items</h2></div><div class="pb flush table-responsive"><table class="tbl">
+<thead><tr><th>Material</th><th class="num">Ordered</th><th class="num">Received</th><th>UOM</th><th class="num">Rate ₹</th><th class="num">Taxable ₹</th><th class="num">GST</th><th class="num">Total ₹</th></tr></thead><tbody>
+{% for i in items %}<tr><td>{{ i.rm_name }}</td><td class="num">{{ i.ordered_qty|inr(2) }}</td><td class="num">{{ i.received_qty|inr(2) }}</td><td>{{ i.uom }}</td><td class="num">{{ '%.2f'|format(i.rate) }}</td>
+<td class="num">{{ i.taxable_value|inr(2) }}</td><td class="num">{{ i.gst_rate|int }}%</td><td class="num">{{ i.line_total|inr(2) }}</td></tr>{% endfor %}
+</tbody><tfoot><tr><td colspan="5">CGST ₹ {{ po.cgst|inr(2) }} + SGST ₹ {{ po.sgst|inr(2) }} · input tax credit: {{ po.itc_eligible }}</td><td class="num">{{ po.taxable_value|inr(2) }}</td><td></td><td class="num">{{ po.total_amount|inr }}</td></tr></tfoot></table></div></div></div>
+<div class="col-xl-4">
+  {% if po.supplier_invoice_no %}<div class="panel mb-3"><div class="pb"><dl class="kv"><dt>Supplier invoice</dt><dd class="mono">{{ po.supplier_invoice_no }}</dd>{% if pay %}<dt>Paid</dt><dd>{{ pay.payment_no }} · {{ pay.mode }} · ₹ {{ pay.amount|inr }}</dd>{% endif %}</dl></div></div>{% endif %}
+  {% if po.status == 'Ordered' and has_perm('purchases.receive') %}<form method="post" class="panel mb-3 reveal d3" data-confirm="Post the goods received note? Raw material stock will increase."><div class="pb">{{ csrf() }}<input type="hidden" name="action" value="receive">
+    <label class="form-label" for="si">Supplier invoice no. (on the delivery)</label><input class="form-control mb-2" id="si" name="supplier_invoice_no" required maxlength="40">
+    <button class="btn btn-accent w-100"><i class="bi bi-box-arrow-in-down"></i> Goods received - post GRN</button></div></form>{% endif %}
+  {% if po.status == 'Received' and po.payment_status == 'Unpaid' and has_perm('payments.supplier') %}<form method="post" class="panel mb-3 reveal d3" data-confirm="Record payment of ₹ {{ po.total_amount|inr }} to {{ po.supplier_name }}?"><div class="pb">{{ csrf() }}<input type="hidden" name="action" value="pay">
+    <label class="form-label">Pay supplier ₹ {{ po.total_amount|inr }}</label><div class="d-flex gap-2 mb-2"><select class="form-select form-select-sm" name="mode" aria-label="Mode">{% for m in modes %}<option {% if m == 'NEFT' %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+    <input class="form-control form-control-sm" name="reference" placeholder="UTR / cheque no." maxlength="40"></div>
+    <button class="btn btn-outline-primary w-100">Record supplier payment</button></div></form>{% endif %}
+  {{ trail_panel(trail) }}
+</div></div>
+{% endblock %}

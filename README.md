@@ -1,6 +1,10 @@
-# Order-to-Audit Management System — Phases 2 & 3
+# Order-to-Audit Management System — Phases 2, 3 & 4
 
-**Phase 2** (web application, authentication, role-based access) and **Phase 3** (ERP layout and live dashboard) are built on the existing dataset. No business record is created, changed or deleted. Phase 4 (business transactions) has not been started.
+* **Phase 2:** web application, secure sign-in, role-based access.
+* **Phase 3:** ERP layout and a live dashboard built from real SQL.
+* **Phase 4:** business transactions: customers and suppliers, products and BOM, sales orders, purchase orders and goods receipt, production (plan, material issue, completion), stock ledgers, GST invoice and dispatch, customer and supplier payments.
+
+Costing and market prices are Phase 5; audit and reports are Phase 6. Their pages show placeholders, and access to them is already role-controlled.
 
 ## Run (Windows, VS Code terminal)
 ```bat
@@ -11,46 +15,56 @@ pip install -r requirements.txt
 python -m unittest discover -s tests -v
 python app.py
 ```
-Then open **http://127.0.0.1:5000**. On Linux or macOS, use `source venv/bin/activate` instead. To see live updates, run `python live_feed.py` in a second terminal while the dashboard is open.
+Then open **http://127.0.0.1:5000**. Optional: run `python live_feed.py` in a second terminal for simulated live events. `python reset_database.py` restores the original data; the current file is saved to `backups/` first.
 
 ## Demo accounts (password `Demo@2026`)
-| Username | Role | Dashboard sections | Screens |
+| Username | Role | Can do |
+|---|---|---|
+| `admin` | Admin | Everything: masters (customers, suppliers, product prices), verify or cancel orders, users |
+| `sm.arun`, `sm.bala`, `sm.karthik`, `sm.dinesh` | Salesman | Create orders for **own territory** customers; cancel own orders before verification |
+| `prod.mgr` | Production Manager | Plan batches, record output and wastage, cancel planned batches |
+| `stores` | Store Keeper | Issue BOM materials, raise purchase orders, post goods received (GRN) |
+| `accounts` | Accountant | GST invoice and dispatch, delivery confirmation, customer receipts, supplier payments |
+| `auditor` | Auditor (read-only) | Sees every screen, the transaction trail and the security log; changes nothing |
+
+## Demonstration: the full cycle
+| # | Sign in as | Screen | Action |
 |---|---|---|---|
-| `admin` | Admin | All | All modules; Users & Access; Security Log |
-| `sm.arun` (also `sm.bala`, `sm.karthik`, `sm.dinesh`) | Salesman | Sales and receivables for **own territory only** | Sales Orders, Customers, Products & BOM |
-| `prod.mgr` | Production Manager | Production, inventory, activity | Production, BOM, Inventory, Purchases, Costing, Market Prices, Reports, Orders (view) |
-| `stores` | Store Keeper | Production, inventory, activity | Inventory, Purchases, Production, BOM, Market Prices |
-| `accounts` | Accountant | Sales, inventory, receivables, activity | Orders, Customers, Billing, Payments, Costing, Market Prices, Audit, Reports, Purchases, Inventory, BOM |
-| `auditor` | Auditor (read-only) | All | Every screen in view-only mode; Security Log |
+| 1 | `sm.arun` | Sales Orders → New order | A Coimbatore customer, 20 cartons of Potato Chips 100 g. Status becomes *Pending Verification*. |
+| 2 | `admin` | the order | Check the stock and credit panels, then **Verify order**. Stock is reserved and the production plan updates. |
+| 3 | `prod.mgr` | Production | The plan suggests batches. Plan 2 batches. |
+| 4 | `stores` | Production → batch | **Issue materials**: enter actual quantities (try 12.6 L oil against the BOM's 12). Raw material stock drops. |
+| 5 | `prod.mgr` | Production → batch | **Complete batch**: 290 good packets, reason "Sealing rejects". Yield 96.67%; finished stock rises. |
+| 6 | `accounts` | GST Billing & Dispatch | The order is under *Ready to invoice*. Enter the vehicle and click **Invoice & dispatch**. CGST/SGST are calculated, finished stock falls, and the printable tax invoice opens. |
+| 7 | `accounts` | Payments | Record a part payment (UPI with a UTR), then the balance. The invoice moves Unpaid → Partially Paid → Paid. |
+| 8 | `stores` | Purchases | Raise a PO from the reorder list, then **post the GRN** with the supplier's invoice number. Stock rises at the purchase rate. |
+| 9 | `accounts` | Purchases → PO | **Record supplier payment**. |
+| 10 | `auditor` | Transaction Trail / Inventory → ledger | Every step with user, time and before/after values. Each stock movement is in the ledgers. |
 
-The full permission matrix is in `services/permissions.py` and on the **Users & Access** page. Module screens show "Phase 4" placeholders with real record counts, and access to them is already enforced.
+## How Phase 4 protects the data
+- **One place for writes:** every business write goes through `services/transactions.py`. Each action runs in one locked transaction: all affected tables are updated together, or nothing is saved if a rule fails.
+- **Rules enforced on the server, for example:**
+  - Customer GSTIN must match the state code.
+  - Salesmen can order only for their own territory.
+  - Material issue cannot exceed stock or be more than 25% above the BOM.
+  - Output cannot exceed the BOM, and a wastage reason is needed when output is lower.
+  - Only verified orders that are fully in stock can be invoiced.
+  - A receipt cannot exceed the balance due, and non-cash receipts need a reference.
+  - A PO can be received and paid only once.
+- **Existing tables keep their structure.** Workflow state is in `production_workflow`, and the user trail in `app_audit_trail`; both are new tables.
+- **Viewing never writes.** Pages read through a read-only connection. A test opens every screen as every role and confirms no table changes.
+- **Safe with the live feed.** `live_feed.py` now re-reads stock from the database and locks it before each event, so the app and the feed never overwrite each other.
+- **Backup:** `backups/order_to_audit_original.db` stays byte-identical to the original.
 
-## Security
-- **Password storage:** passwords are kept as salted scrypt hashes in a separate `user_credentials` table. Plain-text passwords are never stored or logged, and the `users` table is not modified.
-- **Sign-in protection:** CSRF tokens on every form; a generic error message for a wrong username or password; the account locks for 15 minutes after 5 failed attempts; sign-out only by POST.
-- **Sessions:** a fresh session on sign-in; HttpOnly, SameSite cookies; sign-out after 30 minutes idle and after 8 hours at most. Changing or resetting a password, or disabling an account, signs out that user's other sessions.
-- **Authorisation on the server:** every page and the `/api/dashboard` endpoint check the role. The API returns only the sections the role may see, and salesman figures are filtered by territory in SQL. Denied attempts go to `auth_audit_log`.
-- **Headers:** Content-Security-Policy with no inline scripts, X-Frame-Options, nosniff and no-store on signed-in pages.
-- **Admin tools:** temporary-password reset (the user must then change it), unlock, enable or disable. If the admin is locked out, use `python manage_users.py set-password admin`.
-- **Secret key:** created in `instance/secret_key` on first run. Do not share or commit it, or set `OTA_SECRET_KEY` instead.
-
-## Database preservation
-- `backups/order_to_audit_original.db` is a byte-identical copy of the original (SHA-256 `ff60c141…7b00ba`).
-- The app adds only two **new** tables, `user_credentials` and `auth_audit_log`, and never alters an existing table.
-- All dashboard and module queries use a read-only SQLite connection (`mode=ro` plus `query_only`), so they cannot write.
-- `live_feed.py`, `live_prices.py` and their 8 tests are unchanged and still pass.
-
-## Tests
-`tests/test_phase23.py` adds 43 tests to the 8 existing ones:
-- every route for every role, plus anonymous access;
-- login, lockout, CSRF, session expiry, password change and reset;
-- hash-only storage;
-- dashboard figures checked against independent SQL and the README's October answers;
-- territory scoping;
-- table fingerprints before and after every role's full session;
-- `live_feed.py` events showing on the dashboard.
+## Tests: 80 in total
+| File | Tests | Covers |
+|---|---|---|
+| `tests/test_live_prices.py` | 8 | Original offline tests, unchanged |
+| `tests/test_phase23.py` | 44 | Sign-in, sessions, CSRF, lockout, hashes, every route × role, dashboard figures, database preservation (updated for the new routes and tables) |
+| `tests/test_phase4.py` | 28 | Each module's rules and roles; rollback on errors; GST (intra- and inter-state, distributor discount); weighted-average cost; ledgers consistent; no duplicate numbers; viewing never writes; app and live feed together |
 
 ---
+
 
 # Order-to-Audit Management System: Sample Dataset
 

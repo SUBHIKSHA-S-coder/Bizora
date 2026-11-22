@@ -154,10 +154,22 @@ def receivables(con, sm, as_of):
 
 # ----------------------------------------------------------------- activity
 def activity(con, limit=12):
-    """Live feed events if live_feed.py has run (event_log exists); otherwise the latest real records."""
-    if table_exists(con, "event_log") and con.execute("SELECT COUNT(*) FROM event_log").fetchone()[0]:
-        return "event_log", [dict(time=r[0], module=r[1], type=r[2], ref=r[3], text=r[4]) for r in con.execute(
-            "SELECT event_time, module, event_type, reference_no, message FROM event_log ORDER BY id DESC LIMIT ?", (limit,))]
+    """Transactions made in the app (app_audit_trail) and live_feed.py events (event_log), newest first.
+    If neither exists yet, the latest real records from the dataset are shown instead."""
+    items, sources = [], []
+    if table_exists(con, "app_audit_trail"):
+        rows = con.execute("SELECT event_time, module, action, reference_no, detail, username FROM app_audit_trail ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        if rows:
+            sources.append("app")
+            items += [dict(time=r[0], module=r[1], type=r[2], ref=r[3], text=f"{r[4]} · by {r[5]}") for r in rows]
+    if table_exists(con, "event_log"):
+        rows = con.execute("SELECT event_time, module, event_type, reference_no, message FROM event_log ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        if rows:
+            sources.append("event_log")
+            items += [dict(time=r[0], module=r[1], type=r[2], ref=r[3], text=r[4]) for r in rows]
+    if items:
+        items.sort(key=lambda e: e["time"] or "", reverse=True)
+        return "+".join(sources), items[:limit]
     rows = con.execute(f"""
         SELECT * FROM (
           SELECT o.order_date || ' ' || o.order_time AS t, 'Sales' m, 'ORDER_RECEIVED' ty, o.order_no ref,

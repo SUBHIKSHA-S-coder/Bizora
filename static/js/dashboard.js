@@ -56,7 +56,7 @@
   }
 
   const badge = s => { const m = { 'Pending Verification': 'amber', 'Pending Dispatch': 'blue', 'Dispatched': 'green', 'Cancelled': 'grey', 'Critical': 'red', 'Low': 'amber' }; return `<span class="st st-${m[s] || 'grey'}">${esc(s)}</span>`; };
-  const icons = { Sales: 'cart3', Billing: 'receipt', Production: 'gear', Accounts: 'cash-coin', Purchase: 'truck', Stores: 'box-seam' };
+  const icons = { Sales: 'cart3', Billing: 'receipt', Production: 'gear', Accounts: 'cash-coin', Purchase: 'truck', Stores: 'box-seam', Customers: 'people', Suppliers: 'building', Products: 'tag' };
 
   function tables(d, prev) {
     const seen = new Set((prev.recent_orders || []).map(o => o.order_no));
@@ -81,7 +81,7 @@
     if (f && d.activity) { const old = new Set((prev.activity?.items || []).map(e => e.ref + e.time));
       f.innerHTML = d.activity.items.map(e => `<li class="${old.has(e.ref + e.time) ? '' : 'new'}"><div class="dot ${esc(e.module)}"><i class="bi bi-${icons[e.module] || 'dot'}"></i></div>
         <div><div class="t">${esc(e.time)} · ${esc(e.module)} · <span class="mono">${esc(e.ref)}</span></div><div class="x">${esc(e.text)}</div></div></li>`).join('');
-      document.getElementById('activity-source').textContent = d.activity.source === 'event_log' ? 'live feed events' : 'latest recorded transactions'; }
+      document.getElementById('activity-source').textContent = ({ event_log: 'live feed events', app: 'transactions made in the app', 'app+event_log': 'app transactions + live feed' })[d.activity.source] || 'latest recorded transactions'; }
   }
 
   function kpis(d) {

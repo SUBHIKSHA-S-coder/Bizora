@@ -5,6 +5,8 @@ Two kinds of connection, so business records cannot be changed by accident:
                    business query in Phases 2-3. SQLite itself refuses any write on it.
   * auth_write() - read/write, used ONLY by services/auth_service.py for the two new tables
                    user_credentials and auth_audit_log. It never touches existing tables.
+  * business_write() - Phase 4: read/write, used ONLY by services/transactions.py, where every
+                   business operation is validated and recorded inside one locked transaction.
 """
 import sqlite3
 import urllib.parse
@@ -42,7 +44,7 @@ def auth_write():
 
 
 def close(exc=None):
-    for key in ("db_ro", "db_auth"):
+    for key in ("db_ro", "db_auth", "db_biz"):
         con = g.pop(key, None)
         if con is not None:
             con.close()
@@ -54,3 +56,18 @@ def table_exists(con, name):
 
 def column_exists(con, table, column):
     return any(r[1] == column for r in con.execute(f"PRAGMA table_info({table})"))
+
+
+def open_business_write(path):
+    """Read/write connection used ONLY by services/transactions.py. Autocommit mode; every business
+    operation runs inside an explicit BEGIN IMMEDIATE ... COMMIT (see transactions.tx)."""
+    con = sqlite3.connect(path, timeout=30, isolation_level=None)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA busy_timeout = 30000")
+    return con
+
+
+def business_write():
+    if "db_biz" not in g:
+        g.db_biz = open_business_write(current_app.config["DATABASE"])
+    return g.db_biz

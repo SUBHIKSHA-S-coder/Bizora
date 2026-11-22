@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "macros.html" import head with context %}
+{% block title %}Products & BOM{% endblock %}
+{% block crumbs %}Operations · <b>Products &amp; BOM</b>{% endblock %}
+{% block content %}
+{% call head("Products & bill of materials", "Open a product for its recipe and the material needed for any number of batches") %}{% endcall %}
+<div class="panel reveal"><div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>ID</th><th>Product</th><th>Category</th><th class="num">Net wt</th><th class="num">Pkts/carton</th><th class="num">MRP ₹</th><th class="num">Rate ₹ (ex-GST)</th><th class="num">GST</th><th>HSN</th><th>BOM</th><th class="num">Batch output</th><th class="num">Stock</th><th class="num">Reserved</th></tr></thead><tbody>
+{% for p in rows %}<tr><td class="mono">{{ p.product_id }}</td><td><a href="{{ url_for('products.detail', pid=p.product_id) }}">{{ p.product_name }}</a></td><td>{{ p.category }}</td><td class="num">{{ p.net_weight_g }} g</td><td class="num">{{ p.packets_per_carton }}</td>
+<td class="num">{{ p.mrp }}</td><td class="num">{{ p.selling_rate }}</td><td class="num">{{ p.gst_rate|int }}%</td><td class="mono">{{ p.hsn_code }}</td><td class="mono">{{ p.bom_id }} {{ p.version }} · {{ p.lines }} lines</td>
+<td class="num">{{ p.batch_output_packets }} pkts / {{ p.batch_output_kg }} kg</td><td class="num">{{ p.stock|inr }}</td><td class="num">{{ p.reserved|inr }}</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

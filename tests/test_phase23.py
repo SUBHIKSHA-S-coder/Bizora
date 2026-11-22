@@ -1,4 +1,4 @@
-"""Phase 2-3 verification: authentication, sessions, role-based access, every route,
+"""Phase 2-3 verification (updated for Phase 4 routes and tables): authentication, sessions, role-based access, every route,
 dashboard figures, database preservation and live_feed compatibility.
 
 Every test runs on a temporary copy of order_to_audit.db. Run from the project folder:
@@ -19,7 +19,7 @@ PROJECT_DB = os.path.join(PROJECT, "order_to_audit.db")
 BACKUP_DB = os.path.join(PROJECT, "backups", "order_to_audit_original.db")
 ORIGINAL_SHA256 = "ff60c141b1a654223ad84c0ecaed4eee63f37bed9c9751285c0410bd0f7b00ba"
 PASSWORD = "Demo@2026"
-NEW_TABLES = {"user_credentials", "auth_audit_log"}
+NEW_TABLES = {"user_credentials", "auth_audit_log", "production_workflow", "app_audit_trail"}   # Phase 2-4 additions
 USERS = {"admin": P.ADMIN, "sm.arun": P.SALESMAN, "prod.mgr": P.PRODUCTION, "stores": P.STORE, "accounts": P.ACCOUNTANT, "auditor": P.AUDITOR}
 
 
@@ -104,7 +104,7 @@ class DatabasePreservation(Base):
         self.assertEqual(fingerprint(PROJECT_DB, [t for t in fingerprint(BACKUP_DB) if not t.startswith("__")]),
                          {k: v for k, v in fingerprint(BACKUP_DB).items()})
 
-    def test_app_only_adds_two_tables(self):
+    def test_app_only_adds_new_tables(self):
         con = sqlite3.connect(self.db)
         tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         con.close()
@@ -128,7 +128,7 @@ class DatabasePreservation(Base):
         for u in USERS:
             self.login(u)
             for path in ["/dashboard", "/api/dashboard", "/dashboard?start=2026-08-01&end=2026-10-31", "/account/password",
-                         "/admin/users", "/admin/security-log"] + [f"/m/{m}" for m in P.MODULES]:
+                         "/admin/users", "/admin/security-log", "/admin/transactions"] + [module_url(m) for m in P.MODULES]:
                 self.c.get(path)
             self.logout()
         # admin actions touch only user_credentials / auth_audit_log
@@ -314,18 +314,32 @@ class Sessions(Base):
 
 
 # =====================================================================================
+# Phase 4: built modules have their own pages; the rest still use /m/<module>
+BUILT_URLS = {"orders": "/orders/", "customers": "/customers/", "billing": "/billing/", "production": "/production/", "bom": "/products/",
+              "inventory": "/inventory/", "purchases": "/purchases/", "suppliers": "/suppliers/", "payments": "/payments/"}
+URL_MODULE = {v: k for k, v in BUILT_URLS.items()}
+
+
+def module_url(m):
+    return BUILT_URLS.get(m, f"/m/{m}")
+
+
 def expected(role, path):
     if path in ("/dashboard", "/api/dashboard", "/account/password"):
         return 200
     if path == "/admin/users":
         return 200 if P.has(role, P.ADMIN_USERS) else 403
-    if path == "/admin/security-log":
+    if path in ("/admin/security-log", "/admin/transactions"):
         return 200 if P.has(role, P.ADMIN_SECURITY_LOG) else 403
-    module = path.split("/")[-1]
+    module = URL_MODULE.get(path) or path.split("/")[-1]
     return 200 if P.has(role, f"{module}.view") else 403
 
 
-ROUTES = ["/dashboard", "/api/dashboard", "/account/password", "/admin/users", "/admin/security-log"] + [f"/m/{m}" for m in P.MODULES]
+ROUTES = ["/dashboard", "/api/dashboard", "/account/password", "/admin/users", "/admin/security-log", "/admin/transactions"] + [module_url(m) for m in P.MODULES]
+# parameterised Phase 4 routes - exercised for every role in tests/test_phase4.py (RouteSweep)
+PHASE4_RULES = {"/customers/new", "/customers/<cid>", "/customers/<cid>/edit", "/suppliers/new", "/suppliers/<sid>/edit", "/products/<pid>",
+                "/orders/new", "/orders/<order_no>", "/purchases/new", "/purchases/<po_no>", "/production/<batch_no>",
+                "/inventory/ledger/<kind>/<item_id>", "/billing/invoice/<path:invoice_no>"}
 
 
 class RoleAccess(Base):
@@ -346,7 +360,7 @@ class RoleAccess(Base):
     def test_every_registered_route_is_covered(self):
         """Any GET route added later must be added to this test."""
         rules = {r.rule for r in self.app.url_map.iter_rules() if "GET" in r.methods and r.endpoint != "static"}
-        covered = set(ROUTES) | {"/", "/login", "/health", "/m/<module>"}
+        covered = set(ROUTES) | PHASE4_RULES | {"/", "/login", "/health", "/m/<module>"}
         self.assertEqual(rules - covered, set())
 
     def test_anonymous_access(self):
@@ -364,6 +378,12 @@ class RoleAccess(Base):
         self.login("admin")
         self.assertIn(self.c.get("/m/hacking").status_code, (403, 404))
 
+    def test_old_module_links_redirect_to_built_screens(self):
+        self.login("admin")
+        for m, url in BUILT_URLS.items():
+            r = self.c.get(f"/m/{m}")
+            self.assertEqual((r.status_code, r.headers["Location"]), (302, url))
+
     def test_admin_post_forbidden_for_other_roles(self):
         for user in ("accounts", "auditor", "sm.arun"):
             self.login(user)
@@ -378,7 +398,7 @@ class RoleAccess(Base):
             self.login(user)
             html = self.c.get("/dashboard").get_data(as_text=True)
             for m in P.MODULES:
-                self.assertEqual(f'href="/m/{m}"' in html, P.has(role, f"{m}.view"), f"{user} {m}")
+                self.assertEqual(f'href="{module_url(m)}"' in html, P.has(role, f"{m}.view"), f"{user} {m}")
             self.assertEqual('href="/admin/users"' in html, P.has(role, P.ADMIN_USERS))
             self.logout()
 

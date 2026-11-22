@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, csrf with context %}
+{% block title %}New purchase order{% endblock %}
+{% block crumbs %}Operations · Purchases · <b>New</b>{% endblock %}
+{% block content %}
+{% call head("New purchase order", "Enter the supplier's quoted rate. Fill only the materials you are ordering.") %}{% endcall %}
+<form method="post" class="panel reveal"><div class="pb">{{ csrf() }}
+<div class="row g-3 mb-3">
+  <div class="col-md-6"><label class="form-label" for="su">Supplier</label><select class="form-select" id="su" name="supplier_id" required><option value="">Select…</option>
+  {% for s in suppliers %}<option value="{{ s.supplier_id }}" {% if pre_supplier == s.supplier_id %}selected{% endif %}>{{ s.supplier_name }} - {{ s.supplies }}{% if not s.gstin %} (unregistered: no ITC){% endif %}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><label class="form-label" for="ed">Expected delivery</label><input class="form-control" id="ed" type="date" name="expected_date" min="{{ today }}" value="{{ form.get('expected_date') or default_date }}"></div>
+</div>
+{% set fq, fr = form.getlist('qty'), form.getlist('rate') %}
+<div class="table-responsive"><table class="tbl"><thead><tr><th>Material</th><th>Usual supplier</th><th class="num">Stock</th><th class="num">Avg rate ₹</th><th>Market reference ₹</th><th style="width:130px">Quantity</th><th style="width:120px">Rate ₹</th><th class="num">GST</th><th class="num">Value ₹</th></tr></thead><tbody>
+{% for m in rms %}<tr data-gst="{{ m.gst_rate }}"><td>{{ m.rm_name }} <span class="muted">({{ m.uom }})</span><input type="hidden" name="rm_id" value="{{ m.rm_id }}"></td><td class="muted" style="font-size:12px">{{ m.supplier_name }}</td>
+<td class="num">{{ bal.get(m.rm_id, 0)|inr(2) }}</td><td class="num">{{ '%.2f'|format(rates.get(m.rm_id, m.std_rate)) }}</td>
+<td style="font-size:12px">{% if m.rm_id in ref %}{{ '%.2f'|format(ref[m.rm_id][0]) }} <span class="muted">({{ ref[m.rm_id][1]|d }}, Agmarknet)</span>{% else %}<span class="muted">no real price</span>{% endif %}</td>
+<td><input class="form-control form-control-sm" type="number" step="0.001" min="0" name="qty" value="{{ fq[loop.index0] if fq else (m.reorder_qty if pre_rm == m.rm_id else '') }}" aria-label="Quantity of {{ m.rm_name }}"></td>
+<td><input class="form-control form-control-sm" type="number" step="0.01" min="0" name="rate" value="{{ fr[loop.index0] if fr else ('%.2f'|format(rates.get(m.rm_id, m.std_rate)) if pre_rm == m.rm_id else '') }}" aria-label="Rate of {{ m.rm_name }}"></td>
+<td class="num">{{ m.gst_rate|int }}%</td><td class="num ln"></td></tr>{% endfor %}
+</tbody><tfoot><tr><td colspan="8">Taxable ₹ <span id="po-taxable">0</span> · GST ₹ <span id="po-gst">0</span> · Total</td><td class="num" id="po-total">0</td></tr></tfoot></table></div>
+<div class="d-flex gap-2 mt-3"><button class="btn btn-accent">Create purchase order</button><a class="btn btn-outline-secondary" href="{{ url_for('purchases.index') }}">Cancel</a></div>
+</div></form>
+{% endblock %}

@@ -35,3 +35,16 @@ def security_log():
     rows = auth_write().execute("SELECT * FROM auth_audit_log WHERE (? = '' OR event = ?) ORDER BY id DESC LIMIT 300", (ev, ev)).fetchall()
     events = [r[0] for r in auth_write().execute("SELECT DISTINCT event FROM auth_audit_log ORDER BY event")]
     return render_template("admin/security_log.html", rows=rows, events=events, ev=ev)
+
+
+@bp.route("/transactions")
+@security.permission_required(permissions.ADMIN_SECURITY_LOG)
+def audit_trail():
+    from services.db import read_only
+    con = read_only()
+    module, user = request.args.get("module", ""), request.args.get("user", "")
+    rows = con.execute("SELECT * FROM app_audit_trail WHERE (?='' OR module=?) AND (?='' OR username=?) ORDER BY id DESC LIMIT 300",
+                       (module, module, user, user)).fetchall()
+    modules = [r[0] for r in con.execute("SELECT DISTINCT module FROM app_audit_trail ORDER BY module")]
+    users = [r[0] for r in con.execute("SELECT DISTINCT username FROM app_audit_trail ORDER BY username")]
+    return render_template("admin/audit_trail.html", rows=rows, modules=modules, users=users, module=module, user_f=user)

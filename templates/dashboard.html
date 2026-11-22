@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import status %}
+{% from "macros.html" import status with context %}
 {% block title %}Dashboard{% endblock %}
 {% block crumbs %}Overview · <b>Dashboard</b>{% endblock %}
 {% block content %}
@@ -95,8 +95,8 @@
   {% endif %}
   {% if d.activity %}
   <div class="col-xl-{{ 5 if d.recent_orders else 12 }}"><div class="panel h-100 reveal d7"><div class="ph"><h2><i class="bi bi-activity"></i>Activity</h2>
-    <span class="muted" style="font-size:12px" id="activity-source">{{ 'live feed events' if d.activity.source == 'event_log' else 'latest recorded transactions' }}</span></div>
-    <ul class="feed" id="feed">{% for e in d.activity['items'] %}<li><div class="dot {{ e.module }}"><i class="bi bi-{{ {'Sales':'cart3','Billing':'receipt','Production':'gear','Accounts':'cash-coin','Purchase':'truck','Stores':'box-seam'}.get(e.module, 'dot') }}"></i></div>
+    <span class="muted" style="font-size:12px" id="activity-source">{{ {'event_log':'live feed events','app':'transactions made in the app','app+event_log':'app transactions + live feed'}.get(d.activity.source, 'latest recorded transactions') }}</span></div>
+    <ul class="feed" id="feed">{% for e in d.activity['items'] %}<li><div class="dot {{ e.module }}"><i class="bi bi-{{ {'Sales':'cart3','Billing':'receipt','Production':'gear','Accounts':'cash-coin','Purchase':'truck','Stores':'box-seam','Customers':'people','Suppliers':'building','Products':'tag'}.get(e.module, 'dot') }}"></i></div>
       <div><div class="t">{{ e.time }} · {{ e.module }} · <span class="mono">{{ e.ref }}</span></div><div class="x">{{ e.text }}</div></div></li>{% endfor %}</ul></div></div>
   {% endif %}
 </div>

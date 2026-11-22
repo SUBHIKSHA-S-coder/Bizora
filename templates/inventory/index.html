@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, status with context %}
+{% block title %}Inventory{% endblock %}
+{% block crumbs %}Operations · <b>Inventory</b>{% endblock %}
+{% block content %}
+{% call head("Inventory", "Balances come from the stock ledgers: every purchase, material issue, production and dispatch moves them") %}
+  {% if has_perm('purchases.edit') %}<a class="btn btn-sm btn-accent" href="{{ url_for('purchases.new') }}"><i class="bi bi-plus-lg"></i> Purchase order</a>{% endif %}
+{% endcall %}
+<div class="panel mb-3 reveal"><div class="ph"><h2><i class="bi bi-boxes"></i>Raw &amp; packing materials</h2><span style="font-size:13px">Stock value <b>₹ {{ rm_value|inr }}</b> <span class="muted">(weighted-average cost)</span></span></div>
+<div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>ID</th><th>Material</th><th>Category</th><th class="num">Balance</th><th>UOM</th><th class="num">On order</th><th class="num">Avg rate ₹</th><th class="num">Value ₹</th><th class="num">Reorder level</th><th>Status</th></tr></thead><tbody>
+{% for r in rm %}<tr><td class="mono">{{ r.rm_id }}</td><td><a href="{{ url_for('inventory.ledger', kind='rm', item_id=r.rm_id) }}">{{ r.rm_name }}</a></td><td class="muted">{{ r.category }}</td><td class="num fw-semibold">{{ r.balance|inr(2) }}</td><td>{{ r.uom }}</td>
+<td class="num">{{ r.on_order|inr }}</td><td class="num">{{ '%.2f'|format(r.rate) }}</td><td class="num">{{ r.value|inr }}</td><td class="num">{{ r.reorder_level|inr }}</td><td>{{ status('Reorder' if r.balance < r.reorder_level else 'OK') }}</td></tr>{% endfor %}
+</tbody></table></div></div>
+<div class="panel reveal d2"><div class="ph"><h2><i class="bi bi-box2-heart"></i>Finished goods (packets)</h2><span class="muted" style="font-size:12px">reserved = verified orders not yet dispatched</span></div>
+<div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>ID</th><th>Product</th><th class="num">In stock</th><th class="num">Reserved</th><th class="num">Free</th><th class="num">In production</th><th class="num">Safety stock</th><th>Status</th></tr></thead><tbody>
+{% for p in fg %}<tr><td class="mono">{{ p.product_id }}</td><td><a href="{{ url_for('inventory.ledger', kind='fg', item_id=p.product_id) }}">{{ p.product_name }}</a></td><td class="num fw-semibold">{{ p.stock|inr }}</td><td class="num">{{ p.reserved|inr }}</td>
+<td class="num {% if p.free < 0 %}text-danger fw-semibold{% endif %}">{{ p.free|inr }}</td><td class="num">{{ p.wip|inr }}</td><td class="num">{{ p.safety_stock|inr }}</td><td>{{ status('Below safety' if p.free < p.safety_stock else 'OK') }}</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

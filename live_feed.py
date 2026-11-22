@@ -42,8 +42,9 @@ def fy(d):  # 'INV/26-27/' style prefix
 
 class Factory:
     def __init__(self, db, grn_delay, dispatch_delay, quiet=False):
-        self.con = sqlite3.connect(db)
+        self.con = sqlite3.connect(db, timeout=30)
         self.con.row_factory = sqlite3.Row
+        self.con.execute("PRAGMA busy_timeout = 30000")
         self.grn_delay, self.dispatch_delay, self.quiet = grn_delay, dispatch_delay, quiet
         self.shortage_logged = {}
         self.migrate()
@@ -109,8 +110,9 @@ class Factory:
         self.pending = []
         for o in q("SELECT * FROM sales_orders WHERE status='Pending Dispatch' ORDER BY created_at"):
             lines = [(i["product_id"], i["qty_packets"]) for i in q("SELECT * FROM sales_order_items WHERE order_no=?", o["order_no"])]
+            created = o["created_at"] or f"{o['order_date']} {o['order_time'] or '00:00'}:00"
             self.pending.append(dict(order_no=o["order_no"], customer_id=o["customer_id"],
-                                     created=datetime.fromisoformat(o["created_at"]), lines=lines))
+                                     created=datetime.fromisoformat(created), lines=lines))
         # open purchase orders
         self.open_po = []
         for p in q("SELECT * FROM purchase_orders WHERE status='Ordered'"):
@@ -126,6 +128,15 @@ class Factory:
                         SP=mx("SELECT payment_no FROM supplier_payments"))
         last = self.q1("SELECT MAX(order_date) d FROM sales_orders")["d"]
         self.last_date = date.fromisoformat(last)
+
+    def refresh(self):
+        """Re-read stock, pending orders, open POs and numbering from the database before every event,
+        so transactions made in the web app are never overwritten. Keeps live GRN timings."""
+        keep = {p["po_no"]: p["receive_at"] for p in getattr(self, "open_po", [])}
+        self.load()
+        for p in self.open_po:
+            if p["po_no"] in keep:
+                p["receive_at"] = keep[p["po_no"]]
 
     def nxt(self, k):
         self.seq[k] += 1; return self.seq[k]
@@ -392,6 +403,8 @@ class Factory:
         print(f"Backfilling {d} -> {until} ...")
         q0 = self.quiet; self.quiet = True
         while d <= until:
+            self.con.execute("BEGIN IMMEDIATE")
+            self.refresh()
             at = lambda h, m=0: datetime.combine(d, datetime.min.time()).replace(hour=h, minute=m)
             self.receive_due(at(9))
             if d.weekday() != 6:
@@ -408,6 +421,15 @@ class Factory:
         print(f"Backfill done. Orders now up to SO-{self.seq['SO']:05d}, invoices up to {self.seq['INV']:05d}.")
 
     def tick(self):
+        self.con.execute("BEGIN IMMEDIATE")   # lock: the web app waits while this event is written
+        try:
+            self._tick()
+        except Exception:
+            self.con.rollback()
+            raise
+
+    def _tick(self):
+        self.refresh()
         ts = datetime.now().replace(microsecond=0)
         self.receive_due(ts); self.deliver_in_transit(ts)
         actions = [(self.new_order, 34), (lambda t: self.dispatch_ready(t, self.dispatch_delay, limit=2), 24),

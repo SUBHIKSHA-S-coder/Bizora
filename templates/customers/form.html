@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, csrf with context %}
+{% block title %}{{ 'Edit customer' if cid else 'New customer' }}{% endblock %}
+{% block crumbs %}Sales · Customers · <b>{{ cid or 'New' }}</b>{% endblock %}
+{% block content %}
+{% call head(("Edit customer " ~ cid) if cid else "New customer", "Tamil Nadu customers are billed CGST + SGST; other states IGST. Distributors get a 2% trade discount.") %}{% endcall %}
+<form method="post" class="panel reveal" style="max-width:860px"><div class="pb">{{ csrf() }}<div class="row g-3">
+  <div class="col-md-8"><label class="form-label" for="n">Customer name</label><input class="form-control" id="n" name="customer_name" value="{{ c.customer_name if c else '' }}" required maxlength="80"></div>
+  <div class="col-md-4"><label class="form-label" for="t">Type</label><select class="form-select" id="t" name="customer_type">{% for t in types %}<option {% if c and c.customer_type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+  <div class="col-md-6"><label class="form-label" for="gs">GSTIN</label><input class="form-control mono" id="gs" name="gstin" maxlength="15" value="{{ c.gstin if c and c.gstin else '' }}" placeholder="33ABCDE1234F1Z5">
+    <div class="muted" style="font-size:12px">Required unless the customer is unregistered. Must start with the state code ({% for s, code in codes.items() %}{{ s }} {{ code }}{{ ', ' if not loop.last }}{% endfor %}).</div></div>
+  <div class="col-md-6"><label class="form-label" for="ph">Phone</label><input class="form-control" id="ph" name="phone" value="{{ c.phone if c and c.phone else '' }}" maxlength="15"></div>
+  <div class="col-md-4"><label class="form-label" for="ci">City</label><input class="form-control" id="ci" name="city" value="{{ c.city if c else '' }}" required maxlength="40"></div>
+  <div class="col-md-4"><label class="form-label" for="st">State</label><select class="form-select" id="st" name="state">{% for s in states %}<option {% if c and c.state == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+  <div class="col-md-4"><label class="form-label" for="sm">Salesman / territory</label><select class="form-select" id="sm" name="salesman_id">{% for s in salesmen %}<option value="{{ s.salesman_id }}" {% if c and c.salesman_id == s.salesman_id %}selected{% endif %}>{{ s.name }} - {{ s.territory }}</option>{% endfor %}</select></div>
+  <div class="col-md-4"><label class="form-label" for="cd">Credit days</label><input class="form-control" id="cd" type="number" min="0" max="120" name="credit_days" value="{{ (c.credit_days or 0) if c else 0 }}"></div>
+  <div class="col-md-4"><label class="form-label" for="cl">Credit limit ₹ <span class="muted fw-normal">(0 = cash only)</span></label><input class="form-control" id="cl" type="number" min="0" step="1000" name="credit_limit" value="{{ ((c.credit_limit or 0)|float)|int if c else 0 }}"></div>
+</div>
+<div class="d-flex gap-2 mt-4"><button class="btn btn-accent">Save customer</button><a class="btn btn-outline-secondary" href="{{ url_for('customers.detail', cid=cid) if cid else url_for('customers.index') }}">Cancel</a></div></div></form>
+{% endblock %}

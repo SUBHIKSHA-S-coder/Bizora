@@ -33,9 +33,12 @@ COUNTS = {   # module: [(label, table that must exist, SQL)]
 def module(module):
     if module not in permissions.MODULES:
         abort(404)
+    if module in permissions.MODULE_ENDPOINTS:            # built in Phase 4: go to the real screen
+        from flask import redirect, url_for
+        return redirect(url_for(permissions.MODULE_ENDPOINTS[module]))
     con = read_only(); stats = []
     for label, table, sql in COUNTS.get(module, []):
         stats.append((label, con.execute(sql).fetchone()[0] if table_exists(con, table) else 0))
-    title, icon, section, desc = permissions.MODULES[module]
-    return render_template("modules/placeholder.html", key=module, title=title, icon=icon, section=section, desc=desc,
+    title, icon, section, desc, phase = permissions.MODULES[module]
+    return render_template("modules/placeholder.html", key=module, title=title, icon=icon, section=section, desc=desc, phase=phase,
                            stats=stats, caps=permissions.capabilities(g.user["role"], module))

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, status, csrf with context %}
+{% block title %}GST Billing & Dispatch{% endblock %}
+{% block crumbs %}Sales · <b>GST Billing &amp; Dispatch</b>{% endblock %}
+{% block content %}
+{% call head("GST billing & dispatch", "Verified orders are invoiced when finished stock covers them. CGST + SGST within Tamil Nadu, IGST for other states.") %}{% endcall %}
+<div class="panel mb-3 reveal"><div class="ph"><h2><i class="bi bi-check2-circle"></i>Ready to invoice <span class="st st-green ms-1">{{ ready|length }}</span></h2></div>
+<div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Order</th><th>Ordered</th><th>Customer</th><th>Supply</th><th class="num">Value ₹ (pre-GST)</th>{% if has_perm('billing.edit') %}<th>Vehicle &amp; driver</th>{% endif %}</tr></thead><tbody>
+{% for o in ready %}<tr><td class="mono"><a href="{{ url_for('orders.detail', order_no=o.order_no) }}">{{ o.order_no }}</a></td><td class="nw">{{ o.order_date|d }}</td><td>{{ o.customer_name }} <span class="muted">· {{ o.city }}</span></td>
+<td>{{ status('Intra-state') if o.state == 'Tamil Nadu' else '' }}{% if o.state != 'Tamil Nadu' %}<span class="st st-blue">IGST · {{ o.state }}</span>{% endif %}</td><td class="num">{{ o.value|inr }}</td>
+{% if has_perm('billing.edit') %}<td class="tight"><form method="post" action="{{ url_for('billing.dispatch', order_no=o.order_no) }}" class="d-flex gap-1" data-confirm="Generate the tax invoice for {{ o.order_no }} and dispatch? Finished stock will be reduced.">{{ csrf() }}
+<input class="form-control form-control-sm" name="vehicle_no" placeholder="TN 37 CK 4521" required minlength="4" maxlength="20" aria-label="Vehicle number"><input class="form-control form-control-sm" name="driver_name" placeholder="Driver" maxlength="40" aria-label="Driver">
+<button class="btn btn-sm btn-accent text-nowrap"><i class="bi bi-receipt"></i> Invoice &amp; dispatch</button></form></td>{% endif %}</tr>
+{% else %}<tr><td colspan="6" class="text-center muted py-4">Nothing ready. Verified orders appear here when finished stock covers them.</td></tr>{% endfor %}
+</tbody></table></div></div>
+<div class="panel mb-3 reveal d2"><div class="ph"><h2><i class="bi bi-hourglass"></i>Verified, waiting for stock <span class="st st-amber ms-1">{{ waiting|length }}</span></h2></div>
+<div class="pb flush table-responsive" style="max-height:300px"><table class="tbl"><thead><tr><th>Order</th><th>Ordered</th><th>Customer</th><th class="num">Value ₹</th><th>Short of (stock / needed)</th></tr></thead><tbody>
+{% for o in waiting %}<tr><td class="mono"><a href="{{ url_for('orders.detail', order_no=o.order_no) }}">{{ o.order_no }}</a></td><td class="nw">{{ o.order_date|d }}</td><td>{{ o.customer_name }}</td><td class="num">{{ o.value|inr }}</td><td class="text-danger" style="font-size:12.5px">{{ o.short }}</td></tr>
+{% else %}<tr><td colspan="5" class="text-center muted py-3">None.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="panel reveal d3"><div class="ph"><h2><i class="bi bi-receipt-cutoff"></i>Latest tax invoices</h2></div><div class="pb flush table-responsive"><table class="tbl">
+<thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th class="num">Taxable ₹</th><th class="num">GST ₹</th><th class="num">Total ₹</th><th>Payment</th><th>Delivery</th></tr></thead><tbody>
+{% for i in invoices %}<tr><td class="mono"><a href="{{ url_for('billing.invoice', invoice_no=i.invoice_no) }}">{{ i.invoice_no }}</a></td><td class="nw">{{ i.invoice_date|d }}</td><td>{{ i.customer_name }}</td>
+<td class="num">{{ i.taxable_value|inr(2) }}</td><td class="num">{{ (i.cgst + i.sgst + i.igst)|inr(2) }}</td><td class="num">{{ i.invoice_total|inr }}</td><td>{{ status(i.payment_status) }}</td><td>{{ status(i.delivery_status) if i.delivery_status }}</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

@@ -1,0 +1,674 @@
+"""Phase 4 business transactions - the ONLY code that writes business data.
+
+Rules
+* Each operation runs inside one BEGIN IMMEDIATE transaction: either every affected table is updated
+  (orders, ledgers, invoices, balances, audit trail) or, if any rule fails, nothing is written.
+* Existing tables are never altered. Extra workflow data lives in two new tables:
+    production_workflow  - Planned -> Materials Issued -> Completed / Cancelled for app-created batches
+    app_audit_trail      - who did what, when, with before/after values
+* Stock balances are always taken from the latest ledger row inside the lock, so the app and
+  live_feed.py never overwrite each other's movements.
+"""
+import json
+import math
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta
+
+COMPANY_STATE = "Tamil Nadu"
+DISTRIBUTOR_DISCOUNT_PCT = 2.0
+STATE_CODES = {"Tamil Nadu": "33", "Kerala": "32", "Karnataka": "29", "Andhra Pradesh": "37", "Puducherry": "34"}
+CUSTOMER_TYPES = ["Distributor", "Retailer", "Retailer (Unregistered)"]
+CHANNELS = ["Mobile App", "WhatsApp (entered by admin)", "Phone call (entered by admin)"]
+PAY_MODES = ["UPI", "NEFT", "Cheque", "Cash"]
+WASTAGE_REASONS = ["Normal breakage", "Normal frying loss", "Under-weight packets rejected", "Sealing rejects",
+                   "Oil over-heated, burnt batch", "Power cut during frying", "Dough moisture high - breakage"]
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS production_workflow (
+    batch_no     TEXT PRIMARY KEY REFERENCES production_batches(batch_no),
+    status       TEXT NOT NULL CHECK (status IN ('Planned','Materials Issued','Completed','Cancelled')),
+    planned_by   TEXT, planned_at   TEXT,
+    issued_by    TEXT, issued_at    TEXT,
+    completed_by TEXT, completed_at TEXT,
+    cancelled_by TEXT, cancelled_at TEXT
+);
+CREATE TABLE IF NOT EXISTS app_audit_trail (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_time   TEXT NOT NULL,
+    user_id      TEXT, username TEXT, role TEXT,
+    action       TEXT NOT NULL,
+    module       TEXT NOT NULL,
+    reference_no TEXT,
+    amount       REAL,
+    detail       TEXT,
+    before_json  TEXT,
+    after_json   TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_app_audit_ref ON app_audit_trail (reference_no);
+CREATE INDEX IF NOT EXISTS ix_app_audit_time ON app_audit_trail (event_time);
+"""
+
+
+class BusinessError(Exception):
+    """A business rule was broken. The message is shown to the user; nothing was saved."""
+
+
+def r2(x): return round((x or 0) + 1e-9, 2)
+def r3(x): return round((x or 0) + 1e-9, 3)
+def now_str(): return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+def today(): return date.today().isoformat()
+
+
+def fy(d):
+    d = date.fromisoformat(d) if isinstance(d, str) else d
+    y = d.year if d.month >= 4 else d.year - 1
+    return f"{y % 100:02d}-{(y + 1) % 100:02d}"
+
+
+def init(con):
+    con.executescript(SCHEMA)
+
+
+@contextmanager
+def tx(con):
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        yield con
+        con.execute("COMMIT")
+    except Exception:
+        con.execute("ROLLBACK")
+        raise
+
+
+# --------------------------------------------------------------------------- low-level helpers
+def _cols(con, table):
+    return {r[1] for r in con.execute(f"PRAGMA table_info({table})")}
+
+
+def insert(con, table, row):
+    """Insert using only columns that exist. If live_feed.py has added its optional columns
+    (created_at, rate_source) they are filled too, so the feed can read app-created rows."""
+    cols = _cols(con, table)
+    row = dict(row)
+    if "created_at" in cols and "created_at" not in row:
+        row["created_at"] = now_str()
+    row = {k: v for k, v in row.items() if k in cols}
+    con.execute(f"INSERT INTO {table} ({','.join(row)}) VALUES ({','.join('?' * len(row))})", list(row.values()))
+
+
+def audit(con, user, action, module, ref, amount=None, detail="", before=None, after=None):
+    con.execute("INSERT INTO app_audit_trail (event_time, user_id, username, role, action, module, reference_no, amount, detail, "
+                "before_json, after_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (now_str(), user["user_id"], user["username"], user["role"], action, module, ref, amount, detail,
+                 json.dumps(before, default=str) if before else None, json.dumps(after, default=str) if after else None))
+
+
+def _max_suffix(con, sql):
+    m = 0
+    for (v,) in con.execute(sql):
+        try:
+            m = max(m, int(str(v).replace("/", "-").split("-")[-1]))
+        except (TypeError, ValueError):
+            pass
+    return m
+
+
+def next_no(con, kind, on_date=None):
+    spec = {"SO": ("SELECT order_no FROM sales_orders", "SO-{:05d}"),
+            "PB": ("SELECT batch_no FROM production_batches", "PB-{:05d}"),
+            "INV": ("SELECT invoice_no FROM invoices", "INV/" + fy(on_date or today()) + "/{:05d}"),
+            "DC": ("SELECT dispatch_no FROM dispatches", "DC-{:05d}"),
+            "RCPT": ("SELECT receipt_no FROM customer_payments", "RCPT-{:05d}"),
+            "PO": ("SELECT po_no FROM purchase_orders", "PO-{:04d}"),
+            "SP": ("SELECT payment_no FROM supplier_payments", "SP-{:04d}")}
+    if kind in ("C", "V"):
+        table, col, fmt = ("customers", "customer_id", "C{:03d}") if kind == "C" else ("suppliers", "supplier_id", "V{:02d}")
+        n = max([int(r[0][1:]) for r in con.execute(f"SELECT {col} FROM {table}") if r[0][1:].isdigit()] or [0]) + 1
+        return fmt.format(n)
+    sql, fmt = spec[kind]
+    return fmt.format(_max_suffix(con, sql) + 1)
+
+
+def _num(v, what, integer=False, allow_zero=False):
+    try:
+        x = int(v) if integer else float(v)
+    except (TypeError, ValueError):
+        raise BusinessError(f"{what} must be a number.")
+    if x < 0 or (x == 0 and not allow_zero):
+        raise BusinessError(f"{what} must be more than zero.")
+    return x
+
+
+# --------------------------------------------------------------------------- stock (read helpers, also used by screens)
+def rm_balance(con, rm_id):
+    r = con.execute("SELECT balance_qty FROM raw_material_stock_ledger WHERE rm_id=? ORDER BY id DESC LIMIT 1", (rm_id,)).fetchone()
+    return r[0] if r else 0.0
+
+
+def fg_balance(con, product_id):
+    r = con.execute("SELECT balance_qty FROM finished_goods_stock_ledger WHERE product_id=? ORDER BY id DESC LIMIT 1", (product_id,)).fetchone()
+    return r[0] if r else 0
+
+
+def rm_balances(con):
+    return dict(con.execute("SELECT rm_id, balance_qty FROM raw_material_stock_ledger WHERE id IN "
+                            "(SELECT MAX(id) FROM raw_material_stock_ledger GROUP BY rm_id)").fetchall())
+
+
+def fg_balances(con):
+    return dict(con.execute("SELECT product_id, balance_qty FROM finished_goods_stock_ledger WHERE id IN "
+                            "(SELECT MAX(id) FROM finished_goods_stock_ledger GROUP BY product_id)").fetchall())
+
+
+def fg_reserved(con, exclude_order=None):
+    return dict(con.execute("SELECT i.product_id, SUM(i.qty_packets) FROM sales_order_items i JOIN sales_orders o USING(order_no) "
+                            "WHERE o.status='Pending Dispatch' AND o.order_no <> ? GROUP BY i.product_id", (exclude_order or "",)).fetchall())
+
+
+def rm_avg_rates(con):
+    """Weighted-average cost per raw material, replayed from the ledger (receipts change the average)."""
+    rates = dict(con.execute("SELECT rm_id, std_rate FROM raw_materials").fetchall())
+    for rm, qin, qout, rate, bal in con.execute("SELECT rm_id, qty_in, qty_out, rate, balance_qty FROM raw_material_stock_ledger ORDER BY id"):
+        if qin and qin > 0 and bal and bal > 0:
+            before = bal - qin + (qout or 0)
+            rates[rm] = (max(before, 0) * rates.get(rm, rate) + qin * rate) / bal
+    return rates
+
+
+def _post_rm(con, d, rm_id, txn_type, ref, qty_in, qty_out, rate):
+    bal = r3(rm_balance(con, rm_id) + qty_in - qty_out)
+    if bal < -1e-6:
+        raise BusinessError(f"Stock of {rm_id} would become negative.")
+    insert(con, "raw_material_stock_ledger", dict(txn_date=d, rm_id=rm_id, txn_type=txn_type, reference_no=ref,
+                                                  qty_in=r3(qty_in), qty_out=r3(qty_out), rate=r2(rate), balance_qty=bal))
+    return bal
+
+
+def _post_fg(con, d, product_id, txn_type, ref, qty_in, qty_out):
+    bal = fg_balance(con, product_id) + int(qty_in) - int(qty_out)
+    if bal < 0:
+        raise BusinessError(f"Finished stock of {product_id} would become negative.")
+    insert(con, "finished_goods_stock_ledger", dict(txn_date=d, product_id=product_id, txn_type=txn_type, reference_no=ref,
+                                                    qty_in=int(qty_in), qty_out=int(qty_out), balance_qty=int(bal)))
+    return bal
+
+
+# =========================================================================== 1. customers & suppliers
+def save_customer(con, user, data, customer_id=None):
+    name = (data.get("customer_name") or "").strip()
+    if not name or not (data.get("city") or "").strip():
+        raise BusinessError("Customer name and city are required.")
+    if data.get("customer_type") not in CUSTOMER_TYPES:
+        raise BusinessError("Choose a customer type.")
+    if data.get("state") not in STATE_CODES:
+        raise BusinessError("Choose a state.")
+    if not con.execute("SELECT 1 FROM salesmen WHERE salesman_id=?", (data.get("salesman_id"),)).fetchone():
+        raise BusinessError("Choose a salesman.")
+    gstin = (data.get("gstin") or "").strip().upper()
+    if data["customer_type"] == "Retailer (Unregistered)":
+        gstin = ""
+    elif not gstin:
+        raise BusinessError("GSTIN is required for registered customers (choose 'Retailer (Unregistered)' otherwise).")
+    if gstin and (len(gstin) != 15 or not gstin[:2].isdigit()):
+        raise BusinessError("GSTIN must be 15 characters starting with the 2-digit state code.")
+    if gstin and gstin[:2] != STATE_CODES[data["state"]]:
+        raise BusinessError(f"GSTIN state code {gstin[:2]} does not match {data['state']} ({STATE_CODES[data['state']]}).")
+    vals = dict(customer_name=name, customer_type=data["customer_type"], gstin=gstin, phone=(data.get("phone") or "").strip(),
+                city=data["city"].strip(), state=data["state"], state_code=STATE_CODES[data["state"]], salesman_id=data["salesman_id"],
+                credit_days=_num(data.get("credit_days") or 0, "Credit days", integer=True, allow_zero=True),
+                credit_limit=_num(data.get("credit_limit") or 0, "Credit limit", allow_zero=True))
+    dup = con.execute("SELECT customer_id FROM customers WHERE lower(customer_name)=lower(?) AND customer_id<>?", (name, customer_id or "")).fetchone()
+    if dup:
+        raise BusinessError(f"A customer with this name already exists ({dup[0]}).")
+    with tx(con):
+        if customer_id:
+            before = con.execute("SELECT * FROM customers WHERE customer_id=?", (customer_id,)).fetchone()
+            if not before:
+                raise BusinessError("Customer not found.")
+            con.execute(f"UPDATE customers SET {', '.join(k + '=?' for k in vals)} WHERE customer_id=?", list(vals.values()) + [customer_id])
+            changed = {k: v for k, v in vals.items() if before[k] != v}
+            audit(con, user, "CUSTOMER_UPDATED", "Customers", customer_id, None, name,
+                  {k: before[k] for k in changed}, changed)
+        else:
+            customer_id = next_no(con, "C")
+            insert(con, "customers", dict(vals, customer_id=customer_id, payment_behaviour=None))
+            audit(con, user, "CUSTOMER_CREATED", "Customers", customer_id, None, name, None, vals)
+    return customer_id
+
+
+def save_supplier(con, user, data, supplier_id=None):
+    name = (data.get("supplier_name") or "").strip()
+    if not name:
+        raise BusinessError("Supplier name is required.")
+    state = data.get("state") or COMPANY_STATE
+    if state not in STATE_CODES:
+        raise BusinessError("Choose a state.")
+    gstin = (data.get("gstin") or "").strip().upper()
+    if gstin and (len(gstin) != 15 or gstin[:2] != STATE_CODES[state]):
+        raise BusinessError("GSTIN must be 15 characters and start with the supplier's state code (or be blank if unregistered).")
+    vals = dict(supplier_name=name, gstin=gstin, city=(data.get("city") or "").strip(), state=state,
+                supplies=(data.get("supplies") or "").strip(),
+                credit_days=_num(data.get("credit_days") or 0, "Credit days", integer=True, allow_zero=True))
+    with tx(con):
+        if supplier_id:
+            before = con.execute("SELECT * FROM suppliers WHERE supplier_id=?", (supplier_id,)).fetchone()
+            if not before:
+                raise BusinessError("Supplier not found.")
+            con.execute(f"UPDATE suppliers SET {', '.join(k + '=?' for k in vals)} WHERE supplier_id=?", list(vals.values()) + [supplier_id])
+            changed = {k: v for k, v in vals.items() if before[k] != v}
+            audit(con, user, "SUPPLIER_UPDATED", "Suppliers", supplier_id, None, name, {k: before[k] for k in changed}, changed)
+        else:
+            supplier_id = next_no(con, "V")
+            insert(con, "suppliers", dict(vals, supplier_id=supplier_id))
+            audit(con, user, "SUPPLIER_CREATED", "Suppliers", supplier_id, None, name, None, vals)
+    return supplier_id
+
+
+# =========================================================================== 2. product master & BOM
+def update_product_commercials(con, user, product_id, data):
+    """Admin may change selling rate, MRP and safety stock. Recipe (BOM) changes are not allowed here."""
+    p = con.execute("SELECT * FROM products WHERE product_id=?", (product_id,)).fetchone()
+    if not p:
+        raise BusinessError("Product not found.")
+    rate = _num(data.get("selling_rate"), "Selling rate")
+    mrp = _num(data.get("mrp"), "MRP")
+    safety = _num(data.get("safety_stock"), "Safety stock", integer=True, allow_zero=True)
+    if rate * (1 + p["gst_rate"] / 100) > mrp:
+        raise BusinessError(f"Selling rate plus {p['gst_rate']:g}% GST (₹ {rate * (1 + p['gst_rate'] / 100):.2f}) cannot exceed the MRP.")
+    new = dict(selling_rate=r2(rate), mrp=r2(mrp), safety_stock=safety)
+    with tx(con):
+        con.execute("UPDATE products SET selling_rate=?, mrp=?, safety_stock=? WHERE product_id=?", (new["selling_rate"], new["mrp"], safety, product_id))
+        changed = {k: v for k, v in new.items() if p[k] != v}
+        audit(con, user, "PRODUCT_UPDATED", "Products", product_id, None, p["product_name"], {k: p[k] for k in changed}, changed)
+
+
+def bom_for(con, product_id):
+    h = con.execute("SELECT * FROM bom_header WHERE product_id=? AND is_active=1", (product_id,)).fetchone()
+    if not h:
+        raise BusinessError("This product has no active bill of materials.")
+    lines = con.execute("SELECT l.*, m.category, m.std_rate FROM bom_lines l JOIN raw_materials m USING(rm_id) WHERE bom_id=? ORDER BY l.bom_line_id",
+                        (h["bom_id"],)).fetchall()
+    return h, lines
+
+
+def material_requirement(con, product_id, batches):
+    h, lines = bom_for(con, product_id)
+    bal, rates = rm_balances(con), rm_avg_rates(con)
+    out = []
+    for l in lines:
+        need = r3(l["qty_per_batch"] * batches)
+        out.append(dict(rm_id=l["rm_id"], rm_name=l["rm_name"], uom=l["uom"], per_batch=l["qty_per_batch"], per_packet=l["qty_per_packet"],
+                        required=need, in_stock=r3(bal.get(l["rm_id"], 0)), shortfall=r3(max(0, need - bal.get(l["rm_id"], 0))),
+                        rate=r2(rates.get(l["rm_id"], l["std_rate"])), cost_per_batch=r2(l["qty_per_batch"] * rates.get(l["rm_id"], l["std_rate"]))))
+    return h, out
+
+
+# =========================================================================== 3. sales orders
+def order_lines(con, order_no):
+    return con.execute("SELECT i.*, p.product_name, p.packets_per_carton, p.gst_rate, p.hsn_code FROM sales_order_items i "
+                       "JOIN products p USING(product_id) WHERE order_no=? ORDER BY i.id", (order_no,)).fetchall()
+
+
+def create_order(con, user, customer_id, lines, channel):
+    """lines: [(product_id, cartons)]. Salesmen order in whole cartons; only for customers in their territory."""
+    cust = con.execute("SELECT * FROM customers WHERE customer_id=?", (customer_id,)).fetchone()
+    if not cust:
+        raise BusinessError("Select a customer.")
+    if user.get("salesman_id") and user["role"] == "Salesman" and cust["salesman_id"] != user["salesman_id"]:
+        raise BusinessError("This customer belongs to another salesman's territory.")
+    if channel not in CHANNELS:
+        raise BusinessError("Choose how the order was received.")
+    clean = {}
+    for pid, cartons in lines:
+        if pid and str(cartons).strip() not in ("", "0"):
+            clean[pid] = clean.get(pid, 0) + _num(cartons, "Cartons", integer=True)
+    if not clean:
+        raise BusinessError("Enter a carton quantity for at least one product.")
+    with tx(con):
+        ono, now = next_no(con, "SO"), datetime.now()
+        insert(con, "sales_orders", dict(order_no=ono, order_date=now.date().isoformat(), order_time=now.strftime("%H:%M"),
+                                         customer_id=customer_id, salesman_id=cust["salesman_id"], channel=channel,
+                                         status="Pending Verification", verified_by=None, verified_date=None, remarks="", invoice_no=""))
+        total, items = 0, []
+        for pid, cartons in clean.items():
+            p = con.execute("SELECT * FROM products WHERE product_id=?", (pid,)).fetchone()
+            if not p:
+                raise BusinessError(f"Unknown product {pid}.")
+            qty = cartons * p["packets_per_carton"]; amt = r2(qty * p["selling_rate"]); total += amt
+            insert(con, "sales_order_items", dict(order_no=ono, product_id=pid, qty_packets=qty, rate=p["selling_rate"], line_amount=amt))
+            items.append(dict(product_id=pid, cartons=cartons, packets=qty, rate=p["selling_rate"]))
+        audit(con, user, "ORDER_CREATED", "Sales", ono, r2(total), f"{cust['customer_name']} via {channel}", None, dict(items=items))
+    return ono
+
+
+def customer_exposure(con, customer_id):
+    r = con.execute("SELECT COALESCE(SUM(balance_due),0), COALESCE(SUM(CASE WHEN due_date < ? THEN balance_due END),0) "
+                    "FROM invoices WHERE customer_id=? AND balance_due > 0", (today(), customer_id)).fetchone()
+    return r[0], r[1]
+
+
+def order_check(con, order_no):
+    """What the admin sees before verifying: stock per line (after other verified orders) and credit position."""
+    o = con.execute("SELECT o.*, c.customer_name, c.city, c.state, c.customer_type, c.credit_limit, c.credit_days, c.gstin, s.name salesman "
+                    "FROM sales_orders o JOIN customers c USING(customer_id) JOIN salesmen s ON s.salesman_id=o.salesman_id "
+                    "WHERE order_no=?", (order_no,)).fetchone()
+    if not o:
+        return None
+    fg, reserved = fg_balances(con), fg_reserved(con, exclude_order=order_no)
+    lines, value = [], 0
+    for l in order_lines(con, order_no):
+        free = fg.get(l["product_id"], 0) - reserved.get(l["product_id"], 0)
+        lines.append(dict(l) | dict(in_stock=fg.get(l["product_id"], 0), reserved=reserved.get(l["product_id"], 0), free=free,
+                                    cartons=l["qty_packets"] // l["packets_per_carton"],
+                                    shortfall=max(0, l["qty_packets"] - max(free, 0)),
+                                    can_dispatch_now=fg.get(l["product_id"], 0) >= l["qty_packets"]))
+        value += l["line_amount"]
+    outstanding, overdue = customer_exposure(con, o["customer_id"])
+    est = value * (1 - (DISTRIBUTOR_DISCOUNT_PCT / 100 if o["customer_type"] == "Distributor" else 0)) * 1.05
+    if (o["credit_limit"] or 0) > 0:
+        ok = outstanding + est <= o["credit_limit"] and overdue == 0
+        note = f"Outstanding ₹ {outstanding:,.0f} + this order ≈ ₹ {est:,.0f} against limit ₹ {o['credit_limit']:,.0f}" + (f"; ₹ {overdue:,.0f} overdue" if overdue else "")
+    else:
+        ok = outstanding == 0
+        note = "Cash customer (no credit)" + ("" if ok else f" with ₹ {outstanding:,.0f} unpaid")
+    return dict(order=dict(o), lines=lines, value=r2(value), estimated_invoice=r2(est), outstanding=outstanding, overdue=overdue,
+                credit_ok=ok, credit_note=note, all_free=all(l["shortfall"] == 0 for l in lines),
+                dispatchable=all(l["can_dispatch_now"] for l in lines))
+
+
+def verify_order(con, user, order_no):
+    with tx(con):
+        o = con.execute("SELECT status FROM sales_orders WHERE order_no=?", (order_no,)).fetchone()
+        if not o or o["status"] != "Pending Verification":
+            raise BusinessError("Only orders awaiting verification can be verified.")
+        con.execute("UPDATE sales_orders SET status='Pending Dispatch', verified_by=?, verified_date=? WHERE order_no=?",
+                    (user["user_id"], today(), order_no))
+        audit(con, user, "ORDER_VERIFIED", "Sales", order_no, None, "Verified - stock reserved for dispatch",
+              dict(status="Pending Verification"), dict(status="Pending Dispatch"))
+
+
+def cancel_order(con, user, order_no, reason, own_only=False):
+    reason = (reason or "").strip()
+    if len(reason) < 3:
+        raise BusinessError("Give a reason for cancelling.")
+    with tx(con):
+        o = con.execute("SELECT status, salesman_id FROM sales_orders WHERE order_no=?", (order_no,)).fetchone()
+        if not o or o["status"] not in ("Pending Verification", "Pending Dispatch"):
+            raise BusinessError("Dispatched or already cancelled orders cannot be cancelled.")
+        if own_only and (o["salesman_id"] != user.get("salesman_id") or o["status"] != "Pending Verification"):
+            raise BusinessError("Salesmen can cancel only their own orders that are still awaiting verification.")
+        con.execute("UPDATE sales_orders SET status='Cancelled', remarks=? WHERE order_no=?", (reason[:200], order_no))
+        audit(con, user, "ORDER_CANCELLED", "Sales", order_no, None, reason[:200], dict(status=o["status"]), dict(status="Cancelled"))
+
+
+# =========================================================================== 4. purchase orders & goods receipt
+def create_po(con, user, supplier_id, lines, expected_date):
+    """lines: [(rm_id, qty, rate)] - rate is the supplier's quoted rate."""
+    sup = con.execute("SELECT * FROM suppliers WHERE supplier_id=?", (supplier_id,)).fetchone()
+    if not sup:
+        raise BusinessError("Select a supplier.")
+    clean = []
+    for rm, q, rate in lines:
+        if not rm or (not str(q).strip() and not str(rate).strip()):
+            continue
+        m = con.execute("SELECT * FROM raw_materials WHERE rm_id=?", (rm,)).fetchone()
+        if not m:
+            raise BusinessError(f"Unknown material {rm}.")
+        clean.append((m, _num(q, f"Quantity of {m['rm_name']}"), _num(rate, f"Rate of {m['rm_name']}")))
+    if not clean:
+        raise BusinessError("Enter quantity and rate for at least one material.")
+    try:
+        exp = date.fromisoformat(expected_date) if expected_date else date.today() + timedelta(days=3)
+    except ValueError:
+        raise BusinessError("Expected delivery date is not valid.")
+    if exp < date.today():
+        raise BusinessError("Expected delivery date cannot be in the past.")
+    with tx(con):
+        po = next_no(con, "PO")
+        insert(con, "purchase_orders", dict(po_no=po, po_date=today(), supplier_id=supplier_id, supplier_invoice_no="", expected_date=exp.isoformat(),
+                                            grn_date=None, status="Ordered", taxable_value=0, cgst=0, sgst=0, total_amount=0,
+                                            itc_eligible="Yes" if sup["gstin"] else "No (unregistered supplier)",
+                                            due_date=(exp + timedelta(days=sup["credit_days"] or 0)).isoformat(), payment_status="Unpaid"))
+        tot = tax = 0
+        for m, q, rate in clean:
+            taxable = r2(q * rate); gt = r2(taxable * m["gst_rate"] / 100)
+            insert(con, "purchase_order_items", dict(po_no=po, rm_id=m["rm_id"], ordered_qty=r3(q), received_qty=0, received_date=None, uom=m["uom"],
+                                                     rate=r2(rate), taxable_value=taxable, gst_rate=m["gst_rate"], cgst=r2(gt / 2), sgst=r2(gt / 2),
+                                                     line_total=r2(taxable + gt), rate_source="ENTERED (supplier quote)"))
+            tot += taxable; tax += gt
+        total = round(tot + tax)
+        con.execute("UPDATE purchase_orders SET taxable_value=?, cgst=?, sgst=?, total_amount=? WHERE po_no=?", (r2(tot), r2(tax / 2), r2(tax / 2), total, po))
+        audit(con, user, "PO_CREATED", "Purchase", po, total, f"{sup['supplier_name']}: {len(clean)} item(s)", None,
+              dict(items=[dict(rm_id=m["rm_id"], qty=q, rate=rate) for m, q, rate in clean]))
+    return po
+
+
+def receive_po(con, user, po_no, supplier_invoice_no):
+    inv = (supplier_invoice_no or "").strip()
+    if not inv:
+        raise BusinessError("Enter the supplier's invoice number from the delivery note.")
+    with tx(con):
+        po = con.execute("SELECT * FROM purchase_orders WHERE po_no=?", (po_no,)).fetchone()
+        if not po or po["status"] != "Ordered":
+            raise BusinessError("Only open purchase orders can be received.")
+        d = today(); lines = []
+        for it in con.execute("SELECT * FROM purchase_order_items WHERE po_no=?", (po_no,)).fetchall():
+            bal = _post_rm(con, d, it["rm_id"], "PURCHASE", po_no, it["ordered_qty"], 0, it["rate"])
+            con.execute("UPDATE purchase_order_items SET received_qty=?, received_date=? WHERE id=?", (it["ordered_qty"], d, it["id"]))
+            lines.append(dict(rm_id=it["rm_id"], qty=it["ordered_qty"], new_balance=bal))
+        con.execute("UPDATE purchase_orders SET status='Received', grn_date=?, supplier_invoice_no=? WHERE po_no=?", (d, inv[:40], po_no))
+        audit(con, user, "GOODS_RECEIVED", "Stores", po_no, po["total_amount"], f"GRN against supplier invoice {inv[:40]}",
+              dict(status="Ordered"), dict(status="Received", lines=lines))
+
+
+# =========================================================================== 5-6. production: plan, material issue, completion
+def batch_status(con, batch_no):
+    w = con.execute("SELECT status FROM production_workflow WHERE batch_no=?", (batch_no,)).fetchone()
+    if w:
+        return w[0]
+    b = con.execute("SELECT actual_output_packets FROM production_batches WHERE batch_no=?", (batch_no,)).fetchone()
+    return None if not b else ("Completed" if b[0] is not None else "Planned")
+
+
+def production_plan(con):
+    """Demand from open orders + safety stock - finished stock - batches already in progress."""
+    fg = fg_balances(con)
+    demand = dict(con.execute("SELECT i.product_id, SUM(i.qty_packets) FROM sales_order_items i JOIN sales_orders o USING(order_no) "
+                              "WHERE o.status IN ('Pending Dispatch','Pending Verification') GROUP BY i.product_id").fetchall())
+    wip = dict(con.execute("SELECT b.product_id, SUM(b.expected_output_packets) FROM production_batches b JOIN production_workflow w USING(batch_no) "
+                           "WHERE w.status IN ('Planned','Materials Issued') GROUP BY b.product_id").fetchall())
+    plan = []
+    for p in con.execute("SELECT p.*, h.batch_output_packets FROM products p JOIN bom_header h USING(product_id) WHERE h.is_active=1 ORDER BY p.product_id"):
+        need = demand.get(p["product_id"], 0) + p["safety_stock"] - fg.get(p["product_id"], 0) - wip.get(p["product_id"], 0)
+        plan.append(dict(product_id=p["product_id"], product_name=p["product_name"], open_demand=demand.get(p["product_id"], 0),
+                         safety_stock=p["safety_stock"], in_stock=fg.get(p["product_id"], 0), in_production=wip.get(p["product_id"], 0),
+                         net_requirement=max(need, 0), batch_size=p["batch_output_packets"],
+                         suggested_batches=math.ceil(need / p["batch_output_packets"]) if need > 0 else 0))
+    return plan
+
+
+def plan_batches(con, user, product_id, count, shift):
+    count = _num(count, "Number of batches", integer=True)
+    if count > 10:
+        raise BusinessError("Plan at most 10 batches at a time.")
+    if shift not in ("Day", "Night"):
+        raise BusinessError("Choose a shift.")
+    h, lines = bom_for(con, product_id)
+    p = con.execute("SELECT product_name FROM products WHERE product_id=?", (product_id,)).fetchone()
+    made = []
+    with tx(con):
+        for _ in range(count):
+            bno = next_no(con, "PB")
+            insert(con, "production_batches", dict(batch_no=bno, production_date=today(), product_id=product_id, bom_id=h["bom_id"], shift=shift,
+                                                   supervisor=user["full_name"], expected_output_packets=h["batch_output_packets"],
+                                                   actual_output_packets=None, wastage_packets=None, wastage_kg=None, yield_pct=None,
+                                                   wastage_reason=None, material_cost=None, material_cost_per_packet=None, qc_status="Pending",
+                                                   labour_hours=None))
+            con.execute("INSERT INTO production_workflow (batch_no, status, planned_by, planned_at) VALUES (?,?,?,?)",
+                        (bno, "Planned", user["user_id"], now_str()))
+            audit(con, user, "BATCH_PLANNED", "Production", bno, None, f"{p['product_name']}: {h['batch_output_packets']} packets, {shift} shift")
+            made.append(bno)
+    return made
+
+
+def issue_materials(con, user, batch_no, issues):
+    """Store keeper issues raw materials for a planned batch. issues = {rm_id: quantity actually issued}."""
+    with tx(con):
+        if batch_status(con, batch_no) != "Planned":
+            raise BusinessError("Materials can be issued only to a batch in 'Planned' status.")
+        b = con.execute("SELECT * FROM production_batches WHERE batch_no=?", (batch_no,)).fetchone()
+        h, lines = bom_for(con, b["product_id"])
+        rates, bal, qty = rm_avg_rates(con), rm_balances(con), {}
+        for l in lines:
+            raw = issues.get(l["rm_id"], l["qty_per_batch"])
+            q = _num(raw, f"Issued quantity of {l['rm_name']}")
+            if l["uom"] == "pcs" and q != int(q):
+                raise BusinessError(f"{l['rm_name']} is issued in whole pieces.")
+            if q > l["qty_per_batch"] * 1.25:
+                raise BusinessError(f"{l['rm_name']}: {q:g} is more than 25% above the BOM ({l['qty_per_batch']:g}). Check the quantity.")
+            if q > bal.get(l["rm_id"], 0) + 1e-9:
+                raise BusinessError(f"Not enough {l['rm_name']}: need {q:g} {l['uom']}, stock is {bal.get(l['rm_id'], 0):g}. Raise a purchase order first.")
+            qty[l["rm_id"]] = q
+        d, cost = today(), 0
+        for l in lines:
+            q, rate = qty[l["rm_id"]], rates.get(l["rm_id"], l["std_rate"])
+            cost += q * rate
+            _post_rm(con, d, l["rm_id"], "PRODUCTION ISSUE", batch_no, 0, q, rate)
+            insert(con, "production_material_consumption", dict(batch_no=batch_no, production_date=d, product_id=b["product_id"], rm_id=l["rm_id"],
+                                                                standard_qty=l["qty_per_batch"], actual_qty_issued=r3(q), variance_qty=r3(q - l["qty_per_batch"]),
+                                                                variance_pct=round((q - l["qty_per_batch"]) / l["qty_per_batch"] * 100, 2),
+                                                                rate=r2(rate), actual_cost=r2(q * rate)))
+        con.execute("UPDATE production_batches SET material_cost=? WHERE batch_no=?", (r2(cost), batch_no))
+        con.execute("UPDATE production_workflow SET status='Materials Issued', issued_by=?, issued_at=? WHERE batch_no=?", (user["user_id"], now_str(), batch_no))
+        over = [l["rm_name"] for l in lines if qty[l["rm_id"]] > l["qty_per_batch"] + 1e-9]
+        audit(con, user, "MATERIALS_ISSUED", "Stores", batch_no, r2(cost),
+              f"{len(lines)} materials issued" + (f"; above BOM: {', '.join(over)}" if over else ""), None, dict(issued=qty))
+
+
+def complete_batch(con, user, batch_no, actual_output, wastage_reason):
+    actual = _num(actual_output, "Actual output", integer=True)
+    with tx(con):
+        if batch_status(con, batch_no) != "Materials Issued":
+            raise BusinessError("Only batches with materials issued can be completed.")
+        b = con.execute("SELECT b.*, p.product_name, p.net_weight_g FROM production_batches b JOIN products p USING(product_id) WHERE batch_no=?",
+                        (batch_no,)).fetchone()
+        exp = b["expected_output_packets"]
+        if actual > exp:
+            raise BusinessError(f"Actual output cannot be more than the BOM output of {exp} packets.")
+        reason = (wastage_reason or "").strip()
+        if actual < exp and not reason:
+            raise BusinessError("Give a wastage reason when output is below the expected quantity.")
+        d, waste = today(), exp - actual
+        _post_fg(con, d, b["product_id"], "PRODUCTION", batch_no, actual, 0)
+        con.execute("UPDATE production_batches SET production_date=?, actual_output_packets=?, wastage_packets=?, wastage_kg=?, yield_pct=?, "
+                    "wastage_reason=?, material_cost_per_packet=?, qc_status='Passed' WHERE batch_no=?",
+                    (d, actual, waste, r3(waste * b["net_weight_g"] / 1000), round(actual / exp * 100, 2), reason or "None",
+                     r2(b["material_cost"] / actual), batch_no))
+        con.execute("UPDATE production_workflow SET status='Completed', completed_by=?, completed_at=? WHERE batch_no=?", (user["user_id"], now_str(), batch_no))
+        audit(con, user, "BATCH_COMPLETED", "Production", batch_no, b["material_cost"],
+              f"{b['product_name']}: {actual}/{exp} packets, yield {actual / exp * 100:.1f}%, wastage {waste}" + (f" ({reason})" if waste else ""))
+
+
+def cancel_batch(con, user, batch_no):
+    with tx(con):
+        if batch_status(con, batch_no) != "Planned":
+            raise BusinessError("Only planned batches (before materials are issued) can be cancelled.")
+        con.execute("UPDATE production_workflow SET status='Cancelled', cancelled_by=?, cancelled_at=? WHERE batch_no=?", (user["user_id"], now_str(), batch_no))
+        con.execute("UPDATE production_batches SET qc_status='Cancelled' WHERE batch_no=?", (batch_no,))
+        audit(con, user, "BATCH_CANCELLED", "Production", batch_no, None, "Planned batch cancelled")
+
+
+# =========================================================================== 7-8. GST invoice & dispatch
+def invoice_and_dispatch(con, user, order_no, vehicle_no, driver_name):
+    vehicle = (vehicle_no or "").strip().upper()
+    if len(vehicle) < 4:
+        raise BusinessError("Enter the vehicle number.")
+    with tx(con):
+        o = con.execute("SELECT * FROM sales_orders WHERE order_no=?", (order_no,)).fetchone()
+        if not o or o["status"] != "Pending Dispatch":
+            raise BusinessError("Only verified orders waiting for dispatch can be invoiced.")
+        c = con.execute("SELECT * FROM customers WHERE customer_id=?", (o["customer_id"],)).fetchone()
+        lines, fg = order_lines(con, order_no), fg_balances(con)
+        short = [f"{l['product_name']} (need {l['qty_packets']}, have {fg.get(l['product_id'], 0)})" for l in lines if fg.get(l["product_id"], 0) < l["qty_packets"]]
+        if short:
+            raise BusinessError("Not enough finished stock: " + "; ".join(short) + ". Complete production first.")
+        d = today(); ino, dno = next_no(con, "INV", d), next_no(con, "DC")
+        inter = c["state"] != COMPANY_STATE
+        disc = DISTRIBUTOR_DISCOUNT_PCT if c["customer_type"] == "Distributor" else 0.0
+        sub = cg_t = ig_t = 0; cartons = 0; rows = []
+        for l in lines:
+            taxable = r2(l["qty_packets"] * l["rate"] * (1 - disc / 100)); g = l["gst_rate"]
+            cg = 0 if inter else r2(taxable * g / 200); ig = r2(taxable * g / 100) if inter else 0
+            rows.append(dict(invoice_no=ino, product_id=l["product_id"], hsn_code=l["hsn_code"], qty_packets=l["qty_packets"], rate=l["rate"],
+                             discount_pct=disc, taxable_value=taxable, gst_rate=g, cgst=cg, sgst=cg, igst=ig, line_total=r2(taxable + 2 * cg + ig)))
+            sub += taxable; cg_t += cg; ig_t += ig; cartons += math.ceil(l["qty_packets"] / l["packets_per_carton"])
+        gross = r2(sub + 2 * cg_t + ig_t); total = round(gross)
+        insert(con, "invoices", dict(invoice_no=ino, invoice_date=d, order_no=order_no, customer_id=c["customer_id"], place_of_supply=c["state"],
+                                     supply_type="Inter-state (IGST)" if inter else "Intra-state (CGST+SGST)", taxable_value=r2(sub), cgst=r2(cg_t),
+                                     sgst=r2(cg_t), igst=r2(ig_t), round_off=r2(total - gross), invoice_total=total,
+                                     due_date=(date.fromisoformat(d) + timedelta(days=c["credit_days"] or 0)).isoformat(), generated_by=user["user_id"],
+                                     amount_paid=0, balance_due=total, payment_status="Unpaid"))
+        for r in rows:
+            insert(con, "invoice_items", r)
+            _post_fg(con, d, r["product_id"], "DISPATCH", ino, 0, r["qty_packets"])
+        insert(con, "dispatches", dict(dispatch_no=dno, dispatch_date=d, invoice_no=ino, order_no=order_no, vehicle_no=vehicle[:20],
+                                       driver_name=(driver_name or "").strip()[:40], no_of_cartons=cartons,
+                                       eway_bill_no="REQUIRED - generate on GST portal" if (total > 50000 or inter) else "", delivery_status="In Transit"))
+        con.execute("UPDATE sales_orders SET status='Dispatched', invoice_no=? WHERE order_no=?", (ino, order_no))
+        audit(con, user, "INVOICED_AND_DISPATCHED", "Billing", ino, total,
+              f"{order_no} → {c['customer_name']}: taxable ₹ {sub:,.2f}, GST ₹ {2 * cg_t + ig_t:,.2f}, {cartons} cartons on {vehicle[:20]}",
+              dict(order_status="Pending Dispatch"), dict(order_status="Dispatched", dispatch_no=dno))
+    return ino
+
+
+def mark_delivered(con, user, invoice_no):
+    with tx(con):
+        d = con.execute("SELECT dispatch_no, delivery_status FROM dispatches WHERE invoice_no=?", (invoice_no,)).fetchone()
+        if not d or d["delivery_status"] == "Delivered":
+            raise BusinessError("This dispatch is already delivered.")
+        con.execute("UPDATE dispatches SET delivery_status='Delivered' WHERE dispatch_no=?", (d["dispatch_no"],))
+        audit(con, user, "DELIVERED", "Billing", invoice_no, None, f"Delivery {d['dispatch_no']} confirmed",
+              dict(delivery_status=d["delivery_status"]), dict(delivery_status="Delivered"))
+
+
+# =========================================================================== 9. payments
+def record_receipt(con, user, invoice_no, amount, mode, reference):
+    amt = round(_num(amount, "Amount"))
+    if mode not in PAY_MODES:
+        raise BusinessError("Choose a payment mode.")
+    ref = (reference or "").strip()
+    if mode != "Cash" and len(ref) < 4:
+        raise BusinessError("Enter the UTR / cheque reference for non-cash payments.")
+    with tx(con):
+        inv = con.execute("SELECT i.*, c.customer_name, c.salesman_id FROM invoices i JOIN customers c USING(customer_id) WHERE invoice_no=?",
+                          (invoice_no,)).fetchone()
+        if not inv:
+            raise BusinessError("Invoice not found.")
+        if amt > inv["balance_due"]:
+            raise BusinessError(f"Amount is more than the balance due (₹ {inv['balance_due']:,}).")
+        rno = next_no(con, "RCPT"); paid = inv["amount_paid"] + amt; bal = inv["invoice_total"] - paid
+        status = "Paid" if bal <= 0 else "Partially Paid"
+        insert(con, "customer_payments", dict(receipt_no=rno, receipt_date=today(), customer_id=inv["customer_id"], invoice_no=invoice_no, amount=amt,
+                                              mode=mode, reference=ref[:40], collected_by=inv["salesman_id"], recorded_by=user["user_id"]))
+        con.execute("UPDATE invoices SET amount_paid=?, balance_due=?, payment_status=? WHERE invoice_no=?", (paid, bal, status, invoice_no))
+        audit(con, user, "PAYMENT_RECEIVED", "Accounts", rno, amt, f"{inv['customer_name']} against {invoice_no} by {mode}",
+              dict(balance_due=inv["balance_due"], payment_status=inv["payment_status"]), dict(balance_due=bal, payment_status=status))
+    return rno
+
+
+def pay_supplier(con, user, po_no, mode, reference):
+    if mode not in PAY_MODES:
+        raise BusinessError("Choose a payment mode.")
+    with tx(con):
+        po = con.execute("SELECT p.*, s.supplier_name FROM purchase_orders p JOIN suppliers s USING(supplier_id) WHERE po_no=?", (po_no,)).fetchone()
+        if not po or po["status"] != "Received":
+            raise BusinessError("Only received purchase orders can be paid.")
+        if po["payment_status"] == "Paid":
+            raise BusinessError("This purchase order is already paid.")
+        sp = next_no(con, "SP")
+        insert(con, "supplier_payments", dict(payment_no=sp, payment_date=today(), supplier_id=po["supplier_id"], po_no=po_no,
+                                              amount=po["total_amount"], mode=mode, recorded_by=user["user_id"]))
+        con.execute("UPDATE purchase_orders SET payment_status='Paid' WHERE po_no=?", (po_no,))
+        audit(con, user, "SUPPLIER_PAID", "Accounts", sp, po["total_amount"], f"{po['supplier_name']} for {po_no} by {mode} {(reference or '').strip()[:40]}",
+              dict(payment_status="Unpaid"), dict(payment_status="Paid"))
+    return sp

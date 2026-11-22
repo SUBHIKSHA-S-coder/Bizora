@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, status with context %}
+{% block title %}{{ c.customer_name }}{% endblock %}
+{% block crumbs %}Sales · Customers · <b>{{ c.customer_id }}</b>{% endblock %}
+{% block content %}
+{% call head(c.customer_name, c.customer_type ~ " · " ~ c.city ~ ", " ~ c.state ~ " · salesman " ~ c.salesman) %}
+  {% if has_perm('orders.edit') %}<a class="btn btn-sm btn-accent" href="{{ url_for('orders.new', customer=c.customer_id) }}"><i class="bi bi-cart-plus"></i> New order</a>{% endif %}
+  {% if has_perm('customers.edit') %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('customers.edit', cid=c.customer_id) }}"><i class="bi bi-pencil"></i> Edit</a>{% endif %}
+{% endcall %}
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-3"><div class="kpi reveal d1"><div class="ic"><i class="bi bi-hourglass-split"></i></div><div class="lbl">Outstanding</div><div class="val">₹ {{ out|inr }}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi {{ 'bad' if overdue else 'good' }} reveal d2"><div class="ic"><i class="bi bi-exclamation-triangle"></i></div><div class="lbl">Overdue today</div><div class="val">₹ {{ overdue|inr }}</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="kpi reveal d3"><div class="ic"><i class="bi bi-credit-card"></i></div><div class="lbl">Credit limit</div><div class="val">{{ ('₹ ' ~ c.credit_limit|inr) if c.credit_limit else 'Cash' }}</div><div class="sub">{{ c.credit_days }} days credit</div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="panel h-100 reveal d4"><div class="pb"><dl class="kv"><dt>GSTIN</dt><dd class="mono">{{ c.gstin or 'Unregistered' }}</dd><dt>Phone</dt><dd>{{ c.phone or '-' }}</dd><dt>State code</dt><dd>{{ c.state_code }}</dd></dl></div></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-xl-7"><div class="panel"><div class="ph"><h2><i class="bi bi-receipt"></i>Invoices</h2></div><div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Invoice</th><th>Date</th><th>Due</th><th class="num">Total ₹</th><th class="num">Balance ₹</th><th>Status</th></tr></thead><tbody>
+  {% for i in invoices %}<tr><td class="mono">{% if has_perm('billing.view') %}<a href="{{ url_for('billing.invoice', invoice_no=i.invoice_no) }}">{{ i.invoice_no }}</a>{% else %}{{ i.invoice_no }}{% endif %}</td><td class="nw">{{ i.invoice_date|d }}</td><td class="nw">{{ i.due_date|d }}</td><td class="num">{{ i.invoice_total|inr }}</td><td class="num">{{ i.balance_due|inr }}</td><td>{{ status(i.payment_status) }}</td></tr>
+  {% else %}<tr><td colspan="6" class="text-center muted py-3">No invoices.</td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-xl-5"><div class="panel"><div class="ph"><h2><i class="bi bi-cart3"></i>Orders</h2></div><div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Order</th><th>Date</th><th class="num">Value ₹</th><th>Status</th></tr></thead><tbody>
+  {% for o in orders %}<tr><td class="mono"><a href="{{ url_for('orders.detail', order_no=o.order_no) }}">{{ o.order_no }}</a></td><td class="nw">{{ o.order_date|d }}</td><td class="num">{{ o.value|inr }}</td><td>{{ status(o.status) }}</td></tr>
+  {% else %}<tr><td colspan="4" class="text-center muted py-3">No orders.</td></tr>{% endfor %}</tbody></table></div></div></div>
+</div>
+{% endblock %}

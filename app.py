@@ -1,4 +1,4 @@
-"""Order-to-Audit Management System - web application (Phases 2-3).
+"""Order-to-Audit Management System - web application (Phases 2-4).
 
 Run:   python app.py        then open http://127.0.0.1:5000
 """
@@ -6,7 +6,7 @@ from datetime import datetime
 from flask import Flask, g, render_template, redirect, url_for, session, request
 
 from config import Config
-from services import db, security, permissions, auth_service
+from services import db, security, permissions, auth_service, transactions
 from services.formatting import inr, nice_date
 
 
@@ -19,6 +19,7 @@ def create_app(config_overrides=None):
     # Create the two auth tables (existing tables are never altered) and seed hashed demo credentials.
     con = db.open_auth_write(app.config["DATABASE"])
     seeded = auth_service.init(con, app.config["DEMO_PASSWORD"])
+    transactions.init(con)          # Phase 4: production_workflow + app_audit_trail (new tables only)
     con.close()
     app.config["SEEDED_ACCOUNTS"] = seeded
 
@@ -42,7 +43,9 @@ def create_app(config_overrides=None):
     app.jinja_env.filters["d"] = nice_date
 
     from routes import auth, dashboard, modules, admin
-    for bp in (auth.bp, dashboard.bp, modules.bp, admin.bp):
+    from routes import customers, suppliers, products, orders, purchases, production, inventory, billing, payments
+    for bp in (auth.bp, dashboard.bp, modules.bp, admin.bp, customers.bp, suppliers.bp, products.bp, orders.bp, purchases.bp,
+               production.bp, inventory.bp, billing.bp, payments.bp):
         app.register_blueprint(bp)
 
     @app.route("/")

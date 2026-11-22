@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "macros.html" import head with context %}
+{% block title %}Suppliers{% endblock %}
+{% block crumbs %}Operations · <b>Suppliers</b>{% endblock %}
+{% block content %}
+{% call head("Suppliers", "Unregistered suppliers (no GSTIN) give no input tax credit") %}{% if has_perm('suppliers.edit') %}<a class="btn btn-accent btn-sm" href="{{ url_for('suppliers.form') }}"><i class="bi bi-plus-lg"></i> New supplier</a>{% endif %}{% endcall %}
+<div class="panel reveal"><div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>ID</th><th>Supplier</th><th>GSTIN</th><th>City</th><th>Supplies</th><th class="num">Credit days</th><th class="num">POs</th><th class="num">Payable ₹</th><th></th></tr></thead><tbody>
+{% for s in rows %}<tr><td class="mono">{{ s.supplier_id }}</td><td>{{ s.supplier_name }}</td><td class="mono">{{ s.gstin or 'Unregistered' }}</td><td>{{ s.city }}</td><td>{{ s.supplies }}</td><td class="num">{{ s.credit_days }}</td><td class="num">{{ s.pos }}</td><td class="num">{{ s.payable|inr }}</td>
+<td class="tight">{% if has_perm('suppliers.edit') %}<a href="{{ url_for('suppliers.form', sid=s.supplier_id) }}" aria-label="Edit"><i class="bi bi-pencil"></i> Edit</a>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

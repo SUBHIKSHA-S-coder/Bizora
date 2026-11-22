@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, status with context %}
+{% block title %}Purchases{% endblock %}
+{% block crumbs %}Operations · <b>Purchases</b>{% endblock %}
+{% block content %}
+{% call head("Purchases", "Purchase order → goods received (stock rises at the purchase rate) → supplier payment") %}
+  {% if has_perm('purchases.edit') %}<a class="btn btn-accent btn-sm" href="{{ url_for('purchases.new') }}"><i class="bi bi-plus-lg"></i> New purchase order</a>{% endif %}
+{% endcall %}
+{% if reorder %}<div class="panel mb-3 reveal"><div class="ph"><h2><i class="bi bi-exclamation-triangle"></i>Below reorder level (after stock already on order)</h2></div><div class="pb flush table-responsive"><table class="tbl">
+<thead><tr><th>Material</th><th class="num">Stock</th><th class="num">On order</th><th class="num">Reorder level</th><th class="num">Reorder qty</th><th>Usual supplier</th><th></th></tr></thead><tbody>
+{% for m in reorder %}<tr><td>{{ m.rm_name }}</td><td class="num text-danger">{{ m.stock|inr(2) }} {{ m.uom }}</td><td class="num">{{ m.on_order|inr }}</td><td class="num">{{ m.reorder_level|inr }}</td><td class="num">{{ m.reorder_qty|inr }}</td><td>{{ m.supplier_name }}</td>
+<td class="tight">{% if has_perm('purchases.edit') %}<a class="btn btn-sm btn-outline-primary" href="{{ url_for('purchases.new', supplier=m.default_supplier_id, rm=m.rm_id) }}">Raise PO</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+<div class="panel reveal d2"><div class="ph toolbar"><h2><i class="bi bi-truck"></i>Purchase orders</h2><div class="seg">{% for k, l in [('open','Open / unpaid'),('all','All')] %}<a class="{{ 'on' if status == k }}" href="?status={{ k }}">{{ l }}</a>{% endfor %}</div></div>
+<div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>PO</th><th>Date</th><th>Supplier</th><th>Expected</th><th>GRN</th><th class="num">Taxable ₹</th><th class="num">GST ₹</th><th class="num">Total ₹</th><th>ITC</th><th>Status</th><th>Payment</th></tr></thead><tbody>
+{% for p in rows %}<tr><td class="mono"><a href="{{ url_for('purchases.detail', po_no=p.po_no) }}">{{ p.po_no }}</a></td><td class="nw">{{ p.po_date|d }}</td><td>{{ p.supplier_name }}</td><td class="nw">{{ p.expected_date|d }}</td><td class="nw">{{ p.grn_date|d }}</td>
+<td class="num">{{ p.taxable_value|inr(2) }}</td><td class="num">{{ (p.cgst + p.sgst)|inr(2) }}</td><td class="num">{{ p.total_amount|inr }}</td><td style="font-size:12px">{{ p.itc_eligible.split(' (')[0] }}</td><td>{{ status(p.status) }}</td><td>{{ status(p.payment_status) }}</td></tr>
+{% else %}<tr><td colspan="11" class="text-center muted py-4">No purchase orders.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

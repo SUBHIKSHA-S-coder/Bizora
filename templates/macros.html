@@ -1,6 +1,8 @@
 {% macro status(s) -%}
 {%- set m = {'Pending Verification':'amber','Pending Dispatch':'blue','Dispatched':'green','Cancelled':'grey',
-  'Critical':'red','Low':'amber','Enabled':'green','Disabled':'grey','Locked':'red','LOW YIELD':'red','OK':'green'} -%}
+  'Critical':'red','Low':'amber','Enabled':'green','Disabled':'grey','Locked':'red','LOW YIELD':'red','OK':'green',
+  'Planned':'blue','Materials Issued':'amber','Completed':'green','Paid':'green','Partially Paid':'amber','Unpaid':'red',
+  'Ordered':'blue','Received':'green','In Transit':'blue','Delivered':'green','Reorder':'red','Below safety':'amber','Short':'red','Available':'green'} -%}
 <span class="st st-{{ m.get(s, 'grey') }}">{{ s }}</span>
 {%- endmacro %}
 
@@ -11,4 +13,17 @@
   <div class="val" data-path="{{ path }}" data-fmt="{{ fmt }}">{% if fmt == 'inr' %}₹ {{ value|inr }}{% elif fmt == 'pct' %}{{ value }}%{% else %}{{ value|inr }}{% endif %}</div>
   <div class="sub"{% if subpath %} data-sub="{{ subpath }}"{% endif %}>{{ sub }}</div>
 </div>
+{%- endmacro %}
+
+{% macro head(title, sub='') -%}
+<div class="page-head"><div><h1>{{ title }}</h1>{% if sub %}<p>{{ sub }}</p>{% endif %}</div>
+<div class="d-flex gap-2 flex-wrap align-items-center no-print">{{ caller() if caller }}</div></div>
+{%- endmacro %}
+
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+
+{% macro trail_panel(trail, empty='Created before the application (dataset record) - no user trail.') -%}
+<div class="panel"><div class="ph"><h2><i class="bi bi-clock-history"></i>Audit trail</h2></div><ul class="trail">
+{% for e in trail %}<li><span class="a">{{ e.action.replace('_',' ') }}</span> <span class="muted">· {{ e.event_time }} · {{ e.username }} ({{ e.role }})</span><div>{{ e.detail }}</div></li>
+{% else %}<li class="muted">{{ empty }}</li>{% endfor %}</ul></div>
 {%- endmacro %}

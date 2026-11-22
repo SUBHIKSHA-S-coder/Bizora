@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "macros.html" import head, status, csrf, trail_panel with context %}
+{% set o = c.order %}{% set st = o.status %}
+{% block title %}{{ o.order_no }}{% endblock %}
+{% block crumbs %}Sales · Orders · <b>{{ o.order_no }}</b>{% endblock %}
+{% block content %}
+{% call head("Order " ~ o.order_no, o.customer_name ~ " · " ~ o.city ~ " · " ~ o.order_date|d ~ " " ~ o.order_time ~ " · " ~ o.channel ~ " · " ~ o.salesman) %}{{ status(st) }}{% endcall %}
+<div class="flow reveal">
+  {% set paid = inv and inv.payment_status == 'Paid' %}
+  {% for label, done, now in [('Order created', true, false), ('Verified by admin', st in ('Pending Dispatch','Dispatched'), st == 'Pending Verification'),
+       ('Stock ready', st == 'Dispatched' or (st == 'Pending Dispatch' and c.dispatchable), st == 'Pending Dispatch' and not c.dispatchable),
+       ('Invoiced & dispatched', st == 'Dispatched', st == 'Pending Dispatch' and c.dispatchable), ('Paid', paid, st == 'Dispatched' and not paid)] %}
+  <div class="step {% if st == 'Cancelled' and not loop.first %}stop{% elif done %}done{% elif now %}now{% endif %}"><b>{{ label }}</b>{% if st == 'Cancelled' and not loop.first %}Cancelled{% elif done %}Done{% elif now %}Waiting{% else %}-{% endif %}</div>{% endfor %}
+</div>
+{% if st == 'Cancelled' %}<div class="note mb-3">Cancelled: {{ o.remarks }}</div>{% endif %}
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="panel mb-3 reveal d2"><div class="ph"><h2><i class="bi bi-list-check"></i>Items &amp; stock check</h2><span class="muted" style="font-size:12px">free = in stock − reserved by other verified orders</span></div>
+    <div class="pb flush table-responsive"><table class="tbl"><thead><tr><th>Product</th><th class="num">Cartons</th><th class="num">Packets</th><th class="num">Rate ₹</th><th class="num">Value ₹</th><th class="num">In stock</th><th class="num">Free</th><th>Stock</th></tr></thead><tbody>
+    {% for l in c.lines %}<tr><td>{{ l.product_name }}</td><td class="num">{{ l.cartons }}</td><td class="num">{{ l.qty_packets|inr }}</td><td class="num">{{ l.rate }}</td><td class="num">{{ l.line_amount|inr(2) }}</td>
+      <td class="num">{{ l.in_stock|inr }}</td><td class="num {% if l.free < l.qty_packets %}text-danger{% endif %}">{{ l.free|inr }}</td>
+      <td>{% if st in ('Dispatched','Cancelled') %}-{% elif l.can_dispatch_now %}{{ status('Available') }}{% else %}{{ status('Short') }} <span class="muted">{{ (l.qty_packets - l.in_stock)|inr }}</span>{% endif %}</td></tr>{% endfor %}
+    </tbody><tfoot><tr><td colspan="4">Value before GST{% if o.customer_type == 'Distributor' %} (2% distributor discount applies on invoice){% endif %}</td><td class="num">{{ c.value|inr(2) }}</td><td colspan="3"></td></tr></tfoot></table></div></div>
+    {% if st == 'Pending Dispatch' and not c.dispatchable %}<div class="note mb-3"><i class="bi bi-gear"></i> Not enough finished stock to dispatch yet. This order is already counted in the <a href="{{ url_for('production.index') if has_perm('production.view') else '#' }}">production plan</a>.</div>{% endif %}
+    {% if inv %}<div class="panel mb-3 reveal d3"><div class="ph"><h2><i class="bi bi-receipt"></i>Invoice &amp; payment</h2></div><div class="pb"><dl class="kv">
+      <dt>Tax invoice</dt><dd class="mono">{% if has_perm('billing.view') %}<a href="{{ url_for('billing.invoice', invoice_no=inv.invoice_no) }}">{{ inv.invoice_no }}</a>{% else %}{{ inv.invoice_no }}{% endif %} · {{ inv.invoice_date|d }}</dd>
+      <dt>Total</dt><dd>₹ {{ inv.invoice_total|inr }} (taxable ₹ {{ inv.taxable_value|inr(2) }}, GST ₹ {{ (inv.cgst + inv.sgst + inv.igst)|inr(2) }})</dd>
+      <dt>Payment</dt><dd>{{ status(inv.payment_status) }} · balance ₹ {{ inv.balance_due|inr }} · due {{ inv.due_date|d }}</dd>
+      {% if disp %}<dt>Dispatch</dt><dd>{{ disp.dispatch_no }} · {{ disp.vehicle_no }} · {{ disp.no_of_cartons }} cartons · {{ status(disp.delivery_status) }}</dd>{% endif %}
+      {% for p in pays %}<dt>Receipt</dt><dd>{{ p.receipt_no }} · {{ p.receipt_date|d }} · ₹ {{ p.amount|inr }} · {{ p.mode }}</dd>{% endfor %}
+    </dl></div></div>{% endif %}
+  </div>
+  <div class="col-xl-4">
+    <div class="panel mb-3 reveal d2"><div class="ph"><h2><i class="bi bi-shield-check"></i>Credit check</h2></div><div class="pb" style="font-size:13px">
+      <div>{{ c.credit_note }}</div>
+      <div class="mt-2">{% if c.credit_ok %}<span class="st st-green">Within credit terms</span>{% else %}<span class="st st-red">Over limit or dues overdue</span>{% endif %}</div></div></div>
+    {% if st == 'Pending Verification' and has_perm('orders.verify') %}
+    <form method="post" class="panel mb-3 reveal d3" {% if not c.credit_ok %}data-confirm="The credit check failed. Verify this order anyway?"{% endif %}><div class="pb">{{ csrf() }}<input type="hidden" name="action" value="verify">
+      <p style="font-size:13px" class="mb-2">Verifying reserves finished stock for this order and adds any shortfall to the production plan.</p>
+      <button class="btn btn-accent w-100"><i class="bi bi-check2-circle"></i> Verify order</button></div></form>{% endif %}
+    {% set can_cancel = (st in ('Pending Verification','Pending Dispatch') and has_perm('orders.verify')) or (st == 'Pending Verification' and has_perm('orders.cancel_own')) %}
+    {% if can_cancel %}<form method="post" class="panel mb-3 reveal d4" data-confirm="Cancel order {{ o.order_no }}?"><div class="pb">{{ csrf() }}<input type="hidden" name="action" value="cancel">
+      <label class="form-label" for="rs">Cancel order</label><input class="form-control form-control-sm mb-2" id="rs" name="reason" placeholder="Reason (required)" required minlength="3" maxlength="200">
+      <button class="btn btn-outline-danger btn-sm w-100">Cancel order</button></div></form>{% endif %}
+    {% if st == 'Pending Dispatch' and c.dispatchable and has_perm('billing.edit') %}<a class="btn btn-outline-primary w-100 mb-3" href="{{ url_for('billing.index') }}"><i class="bi bi-receipt"></i> Ready - invoice &amp; dispatch in Billing</a>{% endif %}
+    {{ trail_panel(trail) }}
+  </div>
+</div>
+{% endblock %}
