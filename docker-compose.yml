@@ -1,0 +1,15 @@
+# Single command:  docker compose up --build      then open http://localhost:8000
+# Data lives in the named volume bizora-data and survives restarts.  Start clean again: docker compose down -v
+services:
+  bizora:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      BIZORA_DATASET: ${BIZORA_DATASET:-benchmark}     # benchmark | benchmark-run | full
+      OTA_SECRET_KEY: ${OTA_SECRET_KEY:-change-me-for-anything-but-a-local-demo}
+    volumes:
+      - bizora-data:/data
+    restart: unless-stopped
+volumes:
+  bizora-data:

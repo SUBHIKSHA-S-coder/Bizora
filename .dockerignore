@@ -1,0 +1,12 @@
+.git
+venv
+__pycache__
+*.pyc
+instance
+exports
+benchmark_output
+benchmark.db
+*.db-journal
+demo
+tests_online
+backups

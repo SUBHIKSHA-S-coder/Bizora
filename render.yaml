@@ -1,0 +1,19 @@
+# Render Blueprint: New > Blueprint > pick this repository.
+# Free plan: no persistent disk, so the SQLite file is recreated from the section 5 seed on every deploy,
+# restart or wake-up after idling. That is fine for a review demo; for real use add a disk (paid) and keep
+# OTA_DATABASE on it, or move to PostgreSQL.
+services:
+  - type: web
+    name: bizora
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: BIZORA_DATASET
+        value: benchmark-run          # reviewers see the finished benchmark; use "benchmark" to start from master data
+      - key: OTA_DATABASE
+        value: /tmp/bizora_benchmark.db
+      - key: OTA_SECRET_KEY
+        generateValue: true
+      - key: OTA_HTTPS
+        value: "1"
