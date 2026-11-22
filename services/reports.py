@@ -239,11 +239,11 @@ def _(con, p):
 
 
 @report("stock_movement", "Raw material movement (opening, in, out, closing)", "Inventory", "range", "inventory.view",
-        "Ledger movements per material in the period. Opening + received - issued (adjustments included) = closing.")
+        "Ledger movements per material in the period. Opening + received - issued = closing (opening stock, purchases and count adjustments count as received).")
 def _(con, p):
     return q(con, """SELECT m.rm_id AS 'Material ID', m.rm_name AS 'Material', m.uom AS 'UOM',
              ROUND(COALESCE((SELECT balance_qty FROM raw_material_stock_ledger l WHERE l.rm_id=m.rm_id AND l.txn_date < ? ORDER BY id DESC LIMIT 1),0),3) AS 'Opening',
-             ROUND(COALESCE((SELECT SUM(qty_in) FROM raw_material_stock_ledger l WHERE l.rm_id=m.rm_id AND l.txn_date BETWEEN ? AND ? AND txn_type<>'OPENING'),0),3) AS 'Received',
+             ROUND(COALESCE((SELECT SUM(qty_in) FROM raw_material_stock_ledger l WHERE l.rm_id=m.rm_id AND l.txn_date BETWEEN ? AND ?),0),3) AS 'Received',
              ROUND(COALESCE((SELECT SUM(qty_out) FROM raw_material_stock_ledger l WHERE l.rm_id=m.rm_id AND l.txn_date BETWEEN ? AND ?),0),3) AS 'Issued',
              ROUND(COALESCE((SELECT balance_qty FROM raw_material_stock_ledger l WHERE l.rm_id=m.rm_id AND l.txn_date <= ? ORDER BY id DESC LIMIT 1),0),3) AS 'Closing'
              FROM raw_materials m ORDER BY m.rm_id""", (p["start"], p["start"], p["end"], p["start"], p["end"], p["end"]))

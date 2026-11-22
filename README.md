@@ -1,10 +1,11 @@
-# Order-to-Audit Management System — Phases 2 to 6
+# Order-to-Audit Management System — Phases 2 to 7
 
 * **Phase 2:** web application, secure sign-in, role-based access.
 * **Phase 3:** ERP layout and a live dashboard built from real SQL.
 * **Phase 4:** business transactions: customers and suppliers, products and BOM, sales orders, purchase orders and GRN, production, stock ledgers, GST invoice and dispatch, payments.
 * **Phase 5:** costing (cost per packet, overheads, margins); real Agmarknet market prices with source and date; genuine supplier invoice rates; the simulated live feed connected to the app.
 * **Phase 6:** Audit page (the eight audit checks), 22 reports with Excel / PDF / CSV export, a monthly audit pack, physical stock counts with approved adjustments, and a PDF tax invoice.
+* **Phase 7:** final end-to-end testing (every role, order-to-invoice, production-to-inventory, partial payments, shortages and adjustments), separate online tests for real market prices, a command to export every report, and the demonstration (`DEMO_SCRIPT.md` and a captioned walkthrough video in `demo/`).
 
 ## Run (Windows, VS Code terminal)
 ```bat
@@ -40,6 +41,24 @@ set DATA_GOV_IN_API_KEY=your-key
 python app.py
 ```
 The key is read only from the environment; it is never stored in the project or the database.
+
+## Phase 7: final testing and demonstration
+```bat
+python -m unittest discover -s tests -v              REM 133 offline tests - no internet or API key needed
+set DATA_GOV_IN_API_KEY=your-key
+python -m unittest discover -s tests_online -v       REM real Agmarknet prices (skipped without a key)
+python export_reports.py --month 2026-10             REM every report + audit pack -> exports\2026-10\ (Excel and PDF)
+```
+| Plan item | Where it is tested or delivered |
+|---|---|
+| Test all user roles | `tests/test_phase7.py` **AllRoles**: each role tries 10 key actions; allowed ones succeed and the rest get 403. Every role's sidebar works and no placeholder pages remain. Every screen for every role is also covered in `test_phase23.py` and `test_phase4.py`. |
+| Order-to-invoice workflow | **DemoScenario**: the 11 demo steps through the real screens, from the salesman's order to the auditor's review, including the invoice PDF and the user trail for each step |
+| Production-to-inventory workflow | **DemoScenario** steps 3–7: BOM requirement → issue (12.6 L oil against 12 L) → output and wastage → finished stock +590 → the variance shown to the auditor |
+| Partial payments | **PartialPayments**: three part payments (UPI, cash, cheque), over-payment and a missing UTR refused, receipts and overdue reports follow the balance, exact settlement |
+| Stock shortages and audit adjustments | **ShortageAndAdjust**: a count finds 50 kg potato → approved adjustment → material issue refused ("Raise a purchase order first") → PO + GRN → issue succeeds. A finished-goods shortage keeps an order waiting. A finished-goods count adjustment reduces sellable stock. |
+| Market price fetching, separate from offline tests | `tests_online/test_market_online.py` calls the real data.gov.in API: records parse, prices are dated and carry their source, there are no duplicates on re-fetch, unmapped ingredients stay MISSING, and the project database is never touched. Without a key these tests are skipped, never passed. |
+| Export reports to Excel and PDF | `export_reports.py` (68 files with `--csv`) plus the screens. **AfterTheCycle** checks the GST and stock totals still agree after new transactions, and that October's reference figures are unchanged. |
+| Record a 3–5 minute demonstration | `DEMO_SCRIPT.md`: what to click and what to say, with timings. `demo/order_to_audit_demo.mp4`: the same scenario as a 4:20 captioned walkthrough recorded from the app |
 
 ## Phase 6: audit and reports
 | Screen | Who | What it does |
@@ -101,7 +120,7 @@ The key is read only from the environment; it is never stored in the project or 
 - **Safe with the live feed.** `live_feed.py` now re-reads stock from the database and locks it before each event, so the app and the feed never overwrite each other.
 - **Backup:** `backups/order_to_audit_original.db` stays byte-identical to the original.
 
-## Tests: 122 in total
+## Tests: 133 offline + 6 online
 | File | Tests | Covers |
 |---|---|---|
 | `tests/test_live_prices.py` | 8 | Original offline tests, unchanged |
@@ -109,6 +128,8 @@ The key is read only from the environment; it is never stored in the project or 
 | `tests/test_phase4.py` | 28 | Each module's rules and roles; rollback on errors; GST (intra- and inter-state, distributor discount); weighted-average cost; ledgers consistent; no duplicate numbers; viewing never writes; app and live feed together |
 | `tests/test_phase5.py` | 17 | October cost sheet equals the README; standard and wastage cost from SQL; expenses change overhead, with validation and roles; months without overhead flagged; Agmarknet fetch, CSV upload, no-key message; invoice beats market beats missing; nothing ever invented; mapping changes; live feed status and simulated labels |
 | `tests/test_phase6.py` | 25 | Every reference figure above; report, export, audit-pack, invoice-PDF and stock-count access for every role; Excel totals are formulas and (where LibreOffice is installed) recalculate with no errors; PDFs valid; CSV totals; stock count → approve → ledger, once only, never by the counter, never negative; invalid counts save nothing; exports never write |
+| `tests/test_phase7.py` | 11 | End-to-end demo scenario, shortage → adjustment → purchase → production, partial payments, all roles × key actions, reports and exports after the cycle, `export_reports.py` |
+| `tests_online/test_market_online.py` | 6 | Real Agmarknet API (needs `DATA_GOV_IN_API_KEY` and internet; run separately) |
 
 ---
 
