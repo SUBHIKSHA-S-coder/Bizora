@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="BIZORA">
+  <rect width="64" height="64" rx="15" fill="#e8862a"/>
+  <!-- abstract B: a spine and two stacked bowls; the upper bowl opens into a rising arrow (growth / flow) -->
+  <path d="M19 15v34" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+  <path d="M19 32h13.5a8.5 8.5 0 0 1 0 17H19" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M19 15h11a7.5 7.5 0 0 1 6.2 11.7" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+  <path d="M40 21l7-6M47 15v7.5M47 15h-7.5" fill="none" stroke="#14233a" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

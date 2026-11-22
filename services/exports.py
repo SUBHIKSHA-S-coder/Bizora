@@ -261,7 +261,7 @@ def _pdf_table(result, width):
 
 def _doc(buf, title, footer):
     doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=12 * mm, rightMargin=12 * mm, topMargin=12 * mm, bottomMargin=14 * mm,
-                            title=title, author="Order-to-Audit Management System")
+                            title=title, author="BIZORA – Smart Manufacturing Management System")
 
     def on_page(canvas, d):
         canvas.saveState()
@@ -289,7 +289,7 @@ def _report_flow(result, width, company):
 
 def to_pdf(results, company, generated_by, cover=None):
     buf = io.BytesIO()
-    footer = f"{company}  |  Order-to-Audit Management System  |  Generated {datetime.now():%Y-%m-%d %H:%M} by {generated_by}"
+    footer = f"{company}  |  BIZORA Smart Manufacturing Management  |  Generated {datetime.now():%Y-%m-%d %H:%M} by {generated_by}"
     doc, on_page = _doc(buf, cover["title"] if cover else results[0]["report"]["title"], footer)
     width = doc.width
     story = []

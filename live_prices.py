@@ -522,7 +522,7 @@ def cmd_export(con, outdir):
         from openpyxl.styles import Font, PatternFill
         wb = Workbook(); wb.remove(wb.active)
         about = wb.create_sheet("README")
-        for line in [["Order-to-Audit: market reference prices export", ""],
+        for line in [["BIZORA: market reference prices export", ""],
                      ["Exported at", datetime.now().strftime("%d-%b-%Y %H:%M")],
                      ["Source", SOURCE_NAME],
                      ["Meaning", "Wholesale mandi reference prices (Rs/quintal). NOT the price the factory actually paid."],
@@ -546,7 +546,7 @@ def cmd_export(con, outdir):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Real Agmarknet market reference prices for the Order-to-Audit project")
+    ap = argparse.ArgumentParser(description="Real Agmarknet market reference prices for BIZORA (formerly Order-to-Audit)")
     ap.add_argument("--db", default="order_to_audit.db")
     ap.add_argument("--resource-id", default=os.environ.get("DATA_GOV_IN_RESOURCE_ID", DEFAULT_RESOURCE_ID))
     ap.add_argument("--state", default="Tamil Nadu")

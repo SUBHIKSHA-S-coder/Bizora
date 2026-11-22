@@ -1,10 +1,13 @@
-# Order-to-Audit Management System — Phases 2 to 7
+# BIZORA – Smart Manufacturing Management System
+
+*Intelligent Manufacturing & Business Management* (formerly the Order-to-Audit Management System), Phases 2 to 8.
 
 * **Phase 2:** web application, secure sign-in, role-based access.
 * **Phase 3:** ERP layout and a live dashboard built from real SQL.
 * **Phase 4:** business transactions: customers and suppliers, products and BOM, sales orders, purchase orders and GRN, production, stock ledgers, GST invoice and dispatch, payments.
 * **Phase 5:** costing (cost per packet, overheads, margins); real Agmarknet market prices with source and date; genuine supplier invoice rates; the simulated live feed connected to the app.
 * **Phase 6:** Audit page (the eight audit checks), 22 reports with Excel / PDF / CSV export, a monthly audit pack, physical stock counts with approved adjustments, and a PDF tax invoice.
+* **Phase 8:** BIZORA rebranding and the **AI Business Assistant**: plain-English questions answered from the BIZORA database, within each role's permissions.
 * **Phase 7:** final end-to-end testing (every role, order-to-invoice, production-to-inventory, partial payments, shortages and adjustments), separate online tests for real market prices, a command to export every report, and the demonstration (`DEMO_SCRIPT.md` and a captioned walkthrough video in `demo/`).
 
 ## Run (Windows, VS Code terminal)
@@ -41,6 +44,35 @@ set DATA_GOV_IN_API_KEY=your-key
 python app.py
 ```
 The key is read only from the environment; it is never stored in the project or the database.
+
+## Phase 8: BIZORA AI Business Assistant
+Open **AI Assistant** in the sidebar (every role has it) and type a question, or click one of the suggested questions.
+
+| Ask, for example | You get |
+|---|---|
+| What are today's sales? | Sales and invoice count for today. If there are none, the latest day with sales. Comparison with the previous period. Sales by product |
+| Which products are low in stock? | Finished goods below safety stock and raw materials below reorder level, with what to plan or buy |
+| Who are my top 5 customers? | Ranking for the month (or the period you name), each customer's share, and concentration risk |
+| What is my pending payment? | Outstanding and overdue amounts, ageing buckets, the customers to follow up first |
+| Which product gives maximum profit? | The cost sheet: cost per packet, margin per packet and %, profit on what was sold, and products sold below cost |
+| How many orders are pending? | Orders waiting for verification or dispatch, how many can be invoiced now, the oldest order |
+| Which raw materials should I purchase? | Quantity to buy (production plan + reorder level - stock - already on order), supplier, last rate, estimated value, real market reference |
+| More | GST for a month, production and wastage, stock of a named item, one customer's balance, supplier payables, a business overview, *help* |
+
+**How it works**
+```text
+question → NLP (intent classifier + period / top-N / product / material / customer extraction)
+        → safety rules (write requests, raw SQL, passwords: refused before any data is read)
+        → permission check (same role matrix as the screens; salesmen limited to their territory)
+        → business query engine (fixed, parameterised SELECT templates, each validated before it runs)
+        → read-only SQLite connection with an authorizer (security tables unreadable, writes impossible)
+        → data processing → answer + table + recommendations + links + follow-up questions
+        → chat history and audit log (assistant_conversations, assistant_messages)
+```
+* **NLP runs locally.** A multinomial Naive Bayes classifier is trained when the app starts, on example questions in `services/nlp.py`. It uses words, word pairs and character 3-grams, so paraphrases and typos ("outstandng amount", "potato chps stock") still work. Off-topic or uncertain questions get "I'm not sure", never a guess. It needs no internet, API key or extra package.
+* **Every answer can be checked:** *How I answered* shows the intent understood and its confidence, the period, the scope, the tables read, the rows read, and the time taken.
+* **Read-only, by design.** "Delete invoice…", "approve all orders" and "select * from users" are refused and logged. Changes go through the screens and their business rules.
+* **Chat history** is kept per user; nobody else can open your conversations. The **Assistant Log** (Admin, Auditor) lists every question with its user, intent, outcome and rows read.
 
 ## Phase 7: final testing and demonstration
 ```bat
@@ -120,7 +152,7 @@ python export_reports.py --month 2026-10             REM every report + audit pa
 - **Safe with the live feed.** `live_feed.py` now re-reads stock from the database and locks it before each event, so the app and the feed never overwrite each other.
 - **Backup:** `backups/order_to_audit_original.db` stays byte-identical to the original.
 
-## Tests: 133 offline + 6 online
+## Tests: 166 offline + 6 online
 | File | Tests | Covers |
 |---|---|---|
 | `tests/test_live_prices.py` | 8 | Original offline tests, unchanged |
@@ -129,6 +161,7 @@ python export_reports.py --month 2026-10             REM every report + audit pa
 | `tests/test_phase5.py` | 17 | October cost sheet equals the README; standard and wastage cost from SQL; expenses change overhead, with validation and roles; months without overhead flagged; Agmarknet fetch, CSV upload, no-key message; invoice beats market beats missing; nothing ever invented; mapping changes; live feed status and simulated labels |
 | `tests/test_phase6.py` | 25 | Every reference figure above; report, export, audit-pack, invoice-PDF and stock-count access for every role; Excel totals are formulas and (where LibreOffice is installed) recalculate with no errors; PDFs valid; CSV totals; stock count → approve → ledger, once only, never by the counter, never negative; invalid counts save nothing; exports never write |
 | `tests/test_phase7.py` | 11 | End-to-end demo scenario, shortage → adjustment → purchase → production, partial payments, all roles × key actions, reports and exports after the cycle, `export_reports.py` |
+| `tests/test_phase8.py` | 33 | BIZORA branding on every screen and document. NLP: the 7 example questions, 50 unseen paraphrases (98% correct), periods, names, safety rules, off-topic questions. Every answer figure checked against direct SQL. Role permissions and territory. SQL validator and authorizer. Asking never changes business data. CSRF, sign-in and input limits. No HTML injection. Per-user history. Assistant log. Answers follow new transactions |
 | `tests_online/test_market_online.py` | 6 | Real Agmarknet API (needs `DATA_GOV_IN_API_KEY` and internet; run separately) |
 
 ---

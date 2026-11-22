@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}AI Assistant{% endblock %}
+{% block crumbs %}Overview · <b>AI Assistant</b>{% endblock %}
+{% block content %}
+<div class="asst">
+  <aside class="asst-side panel reveal">
+    <div class="ph"><h2><i class="bi bi-chat-dots"></i>Chats</h2><a class="btn btn-sm btn-accent" href="{{ url_for('assistant.index', new=1) }}"><i class="bi bi-plus-lg"></i> New</a></div>
+    <ul class="conv-list">
+      {% for c in convs %}<li class="{{ 'active' if conv and c.id == conv.id }}"><a href="{{ url_for('assistant.index', c=c.id) }}"><span class="t">{{ c.title }}</span><span class="muted">{{ c.updated_at[:16] }} · {{ c.n }}</span></a></li>
+      {% else %}<li class="muted p-3" style="font-size:12.5px">Your conversations will appear here.</li>{% endfor %}
+    </ul>
+    <div class="asst-note"><i class="bi bi-shield-lock"></i> Read-only. Answers come only from BIZORA's database, limited to what <b>{{ role_name }}</b> may see. Every question is logged.</div>
+  </aside>
+  <section class="asst-main panel reveal d2">
+    <div class="asst-head"><img src="{{ url_for('static', filename='img/bizora-logo.svg') }}" alt="" width="34" height="34">
+      <div><div class="fw-bold">BIZORA Assistant</div><div class="muted" style="font-size:12px">Ask about sales, orders, stock, customers, payments, profit, production, GST and purchasing</div></div></div>
+    <div class="chat" id="chat" aria-live="polite">
+      <div class="welcome" id="welcome" {% if msgs %}hidden{% endif %}>
+        <h2>Hi {{ user.full_name.split()[0] }}, what would you like to know?</h2>
+        <p class="muted">I understand plain English, periods like <i>today</i>, <i>last month</i> or <i>October</i>, and names of products, materials and customers.</p>
+        <div class="chips" id="examples">{% for e in examples %}<button type="button" class="chip" data-q="{{ e }}">{{ e }}</button>{% endfor %}</div>
+      </div>
+    </div>
+    <form class="ask" id="ask" autocomplete="off">
+      <input class="form-control" id="q" name="q" maxlength="500" placeholder="Ask BIZORA… e.g. Who are my top 5 customers?" aria-label="Your question" required>
+      <button class="btn btn-accent" id="send"><i class="bi bi-send"></i><span class="d-none d-sm-inline"> Ask</span></button>
+    </form>
+  </section>
+</div>
+<script type="application/json" id="chat-data">{{ dict(conversation_id=conv.id if conv else None, messages=msgs, ask_url=url_for('assistant.ask'))|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/assistant.js') }}"></script>{% endblock %}

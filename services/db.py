@@ -71,3 +71,21 @@ def business_write():
     if "db_biz" not in g:
         g.db_biz = open_business_write(current_app.config["DATABASE"])
     return g.db_biz
+
+
+# ------------------------------------------------------------------ AI assistant connection
+ASSISTANT_PROTECTED = {"user_credentials", "auth_audit_log", "users", "assistant_messages", "assistant_conversations"}
+
+
+def open_assistant(path):
+    """Read-only connection with an SQLite authorizer: only SELECT / READ / functions are allowed, and the security
+    tables cannot be read at all - even if a query somehow slipped past the assistant's own SQL validation."""
+    con = open_read_only(path)
+    allowed = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, getattr(sqlite3, "SQLITE_RECURSIVE", 33)}
+
+    def authorizer(action, arg1, arg2, dbname, source):
+        if action == sqlite3.SQLITE_READ and (arg1 or "").lower() in ASSISTANT_PROTECTED:
+            return sqlite3.SQLITE_DENY
+        return sqlite3.SQLITE_OK if action in allowed else sqlite3.SQLITE_DENY
+    con.set_authorizer(authorizer)
+    return con

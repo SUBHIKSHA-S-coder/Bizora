@@ -36,13 +36,15 @@ MODULES = {
     "market": ("Market Prices", "graph-up-arrow", "Finance", "Real Agmarknet reference prices linked to BOM costing.", 5),
     "audit": ("Audit", "shield-check", "Control", "BOM variance, wastage, stock count differences and GST reconciliation.", 6),
     "reports": ("Reports", "file-earmark-bar-graph", "Control", "Sales, production, stock, GST and receivables reports with export.", 6),
+    "assistant": ("AI Assistant", "stars", "Overview", "Ask business questions in plain English; answered from BIZORA's own data within your role.", 8),
 }
 # Built screens and their main page; modules not listed here still show the "coming in Phase N" page.
 MODULE_ENDPOINTS = {"orders": "orders.index", "customers": "customers.index", "billing": "billing.index", "production": "production.index",
                     "bom": "products.index", "inventory": "inventory.index", "purchases": "purchases.index",
                     "suppliers": "suppliers.index", "payments": "payments.index",
                     "costing": "costing.index", "market": "market.index", "livefeed": "livefeed.index",
-                    "audit": "audit.index", "reports": "reports.index"}
+                    "audit": "audit.index", "reports": "reports.index",
+                    "assistant": "assistant.index"}
 
 # action permissions used by Phase 4 (in addition to <module>.view / <module>.edit)
 ORDER_VERIFY = "orders.verify"            # verify or cancel any open order
@@ -68,19 +70,19 @@ def _edit(*mods):
 AUDIT_APPROVE = "audit.approve_adjustment"   # approve & post stock-count differences
 
 ROLE_PERMISSIONS = {
-    ADMIN: _ALL_DASH | _view(*MODULES) | (_edit(*MODULES) - {"livefeed.edit"})
+    ADMIN: _ALL_DASH | _view(*MODULES) | (_edit(*MODULES) - {"livefeed.edit", "assistant.edit"})
            | {ADMIN_USERS, ADMIN_SECURITY_LOG, ORDER_VERIFY, PRODUCTION_ISSUE, PURCHASE_RECEIVE, SUPPLIER_PAY, MARKET_MAPPING, AUDIT_APPROVE},
     SALESMAN: {DASH_SALES, DASH_RECEIVABLES}                                   # own territory only (see SCOPED_ROLES)
-              | _view("orders", "customers", "bom") | _edit("orders") | {ORDER_CANCEL_OWN},
+              | _view("orders", "customers", "bom", "assistant") | _edit("orders") | {ORDER_CANCEL_OWN},
     PRODUCTION: {DASH_PRODUCTION, DASH_INVENTORY, DASH_ACTIVITY}
-                | _view("production", "bom", "inventory", "purchases", "suppliers", "costing", "market", "reports", "orders", "livefeed")
+                | _view("production", "bom", "inventory", "purchases", "suppliers", "costing", "market", "reports", "orders", "livefeed", "assistant")
                 | _edit("production"),
     STORE: {DASH_PRODUCTION, DASH_INVENTORY, DASH_ACTIVITY}
-           | _view("inventory", "purchases", "suppliers", "production", "bom", "market", "livefeed", "reports")
+           | _view("inventory", "purchases", "suppliers", "production", "bom", "market", "livefeed", "reports", "assistant")
            | _edit("inventory", "purchases") | {PRODUCTION_ISSUE, PURCHASE_RECEIVE},
     ACCOUNTANT: {DASH_SALES, DASH_INVENTORY, DASH_RECEIVABLES, DASH_ACTIVITY}
                 | _view("orders", "customers", "billing", "payments", "costing", "market", "audit", "reports", "purchases", "suppliers",
-                        "inventory", "bom", "livefeed")
+                        "inventory", "bom", "livefeed", "assistant")
                 | _edit("billing", "payments", "costing", "market") | {SUPPLIER_PAY, AUDIT_APPROVE},
     AUDITOR: _ALL_DASH                                                          # sees everything, changes nothing
              | _view(*MODULES) | {ADMIN_SECURITY_LOG},
@@ -110,8 +112,10 @@ def nav_for(role):
         items.append(("Administration", "admin.security_log", "journal-lock", "Security Log", None, None))
     if has(role, ADMIN_SECURITY_LOG):
         items.append(("Administration", "admin.audit_trail", "clock-history", "Transaction Trail", None, None))
+        items.append(("Administration", "assistant.log", "chat-square-text", "Assistant Log", None, None))
     order = ["Overview", "Sales", "Operations", "Finance", "Control", "Administration"]
-    return sorted(items, key=lambda i: order.index(i[0]))
+    first = {"dashboard.index": 0, "assistant.index": 1}
+    return sorted(items, key=lambda i: (order.index(i[0]), first.get(i[1], 2)))
 
 
 def capabilities(role, module):

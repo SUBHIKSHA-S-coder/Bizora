@@ -1,4 +1,4 @@
-"""Order-to-Audit Management System - web application (Phases 2-5).
+"""BIZORA – Smart Manufacturing Management System (formerly Order-to-Audit) - web application.
 
 Run:   python app.py        then open http://127.0.0.1:5000
 """
@@ -6,7 +6,7 @@ from datetime import datetime
 from flask import Flask, g, render_template, redirect, url_for, session, request
 
 from config import Config
-from services import db, security, permissions, auth_service, transactions, market
+from services import db, security, permissions, auth_service, transactions, market, assistant
 from services.formatting import inr, nice_date
 
 
@@ -20,6 +20,7 @@ def create_app(config_overrides=None):
     con = db.open_auth_write(app.config["DATABASE"])
     seeded = auth_service.init(con, app.config["DEMO_PASSWORD"])
     transactions.init(con)          # Phase 4: production_workflow + app_audit_trail (new tables only)
+    assistant.init(con)             # Phase 8: assistant_conversations + assistant_messages (new tables only)
     con.close()
     market.init(app.config["DATABASE"])   # Phase 5: market price tables + views from live_prices.py (new objects only)
     app.config["SEEDED_ACCOUNTS"] = seeded
@@ -45,10 +46,10 @@ def create_app(config_overrides=None):
 
     from routes import auth, dashboard, modules, admin
     from routes import customers, suppliers, products, orders, purchases, production, inventory, billing, payments
-    from routes import costing, market as market_routes, livefeed, audit as audit_routes, reports as reports_routes
+    from routes import costing, market as market_routes, livefeed, audit as audit_routes, reports as reports_routes, assistant as assistant_routes
     for bp in (auth.bp, dashboard.bp, modules.bp, admin.bp, customers.bp, suppliers.bp, products.bp, orders.bp, purchases.bp,
                production.bp, inventory.bp, billing.bp, payments.bp, costing.bp, market_routes.bp, livefeed.bp,
-               audit_routes.bp, reports_routes.bp):
+               audit_routes.bp, reports_routes.bp, assistant_routes.bp):
         app.register_blueprint(bp)
 
     @app.route("/")
@@ -72,7 +73,7 @@ def create_app(config_overrides=None):
 
 if __name__ == "__main__":
     app = create_app()
-    print("\n  Order-to-Audit Management System  ->  http://127.0.0.1:5000")
+    print("\n  BIZORA – Smart Manufacturing Management System  ->  http://127.0.0.1:5000")
     if app.config["SEEDED_ACCOUNTS"]:
         print(f"  Created hashed credentials for {app.config['SEEDED_ACCOUNTS']} demo accounts (password: {Config.DEMO_PASSWORD})")
     print("  Press Ctrl+C to stop.\n")

@@ -1,7 +1,7 @@
-# Demonstration script: Order-to-Audit in about 4 minutes
+# Demonstration script: BIZORA in about 4–5 minutes
 
 This is one complete business cycle: **20 cartons of Potato Chips, from the salesman's order to the auditor's review.**
-`demo/order_to_audit_demo.mp4` shows the same steps with captions. Use it to rehearse, or keep it as a backup if the live demo fails.
+`demo/order_to_audit_demo.mp4` shows the same steps with captions. It was recorded before the BIZORA rebranding and the AI Assistant, so it doesn't show them. Use it to rehearse, or keep it as a backup if the live demo fails.
 
 ## Before you record (5 minutes)
 1. `python reset_database.py`: restores the original data. Your current file is saved in `backups/` first.
@@ -25,7 +25,9 @@ This is one complete business cycle: **20 cartons of Potato Chips, from the sale
 | 3:05 | `auditor` | **Audit** (month 2026-10) | "This is the audit page for October. Material used above the BOM is ₹20,481. Yield is 95.87%. Output GST is ₹1,01,329 against ₹75,128 of input GST. Outstanding is ₹23,74,427, of which ₹7,23,097 is overdue. These match the reference figures in the README." |
 | 3:30 | `auditor` | **Reports → Batches with the largest material excess** (this month) → **Transaction Trail** | "Today's batch is in the variance report with its 0.6 litres of extra oil. The trail shows who did each step and when. The auditor can see everything and change nothing." |
 | 3:50 | `stores` → `accounts` | Inventory → **Physical stock count**: potato **50**, reason chosen, **Save**. Then **Audit → Approve & post** | "A stock count finds a shortage. It changes stock only after Accounts approve it, and never by the person who counted." |
-| 4:10 | `auditor` | **Audit → Audit pack (Excel)** | "Every report exports to Excel and PDF. The monthly audit pack puts them all together. That is order to audit in one cycle." |
+| 4:10 | `accounts` | **AI Assistant**: ask *What are today's sales?*, then *What is my pending payment?*, then *delete invoice INV/26-27/00001* | "BIZORA's assistant answers from our own database. Today's sale of ₹15,000 is already there. It recommends who to follow up for payment. It is read-only, so it refuses to delete anything." |
+| 4:35 | `sm.arun` | **AI Assistant**: ask *Which product gives maximum profit?*, then *What is my pending payment?* | "The assistant follows the same permissions as the screens. A salesman can't see profit, and he sees only his own territory's dues." |
+| 4:50 | `auditor` | **Audit → Audit pack (Excel)** and **Assistant Log** | "Every report exports to Excel and PDF, and every question asked to the assistant is logged. That is BIZORA, from order to audit, in one cycle." |
 
 ## If something goes wrong during the demo
 - **"Not enough finished stock" when invoicing:** a batch was not completed yet. Finish step 1:45.

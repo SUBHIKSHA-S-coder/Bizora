@@ -444,7 +444,7 @@ class Factory:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Live data feed for the Order-to-Audit dataset")
+    ap = argparse.ArgumentParser(description="Live data feed for the BIZORA dataset")
     ap.add_argument("--db", default="order_to_audit.db")
     ap.add_argument("--interval", type=float, default=5, help="seconds between events (default 5)")
     ap.add_argument("--max-events", type=int, default=0, help="stop after N events (0 = run forever)")
