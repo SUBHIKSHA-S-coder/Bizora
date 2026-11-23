@@ -16,7 +16,7 @@ BIZORA takes a murukku factory from a salesman's phone order to the auditor's mo
 | Requirement-by-requirement audit against the problem statement | [`docs/REQUIREMENTS_AUDIT.md`](docs/REQUIREMENTS_AUDIT.md) |
 | Benchmark output (generated) | [`benchmark_results.md`](benchmark_results.md) |
 | Demo video | *add the unlisted YouTube / Drive link here* |
-| Live link | *add the Render URL here* |
+| Live link | https://bizora-ffn5.onrender.com |
 
 ---
 
