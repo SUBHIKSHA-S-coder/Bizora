@@ -4,7 +4,7 @@
 # OTA_DATABASE on it, or move to PostgreSQL.
 services:
   - type: web
-    name: bizora
+    name: bizora-erp
     runtime: docker
     plan: free
     healthCheckPath: /health
